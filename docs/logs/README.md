@@ -78,6 +78,31 @@ into that one service. Start with [levels.md](levels.md) if the
 service is silent, or [fields.md](fields.md) if it is logging but
 your query doesn't match it.
 
+## Structured Edge Function logs
+
+Use a Supabase deployment containing
+[PR #53134](https://github.com/supabase/supabase/pull/53134): the updated
+`volumes/functions/main/` files (including `logging.ts` and `events/index.ts`)
+and the functions command arguments
+`--event-worker /home/deno/functions/main/events`. Updating only the Edge
+Runtime image does not enable this. Custom main workers must emit the same
+`supabase.edge.logs.v1` envelope to be parsed.
+
+The base Supabase Compose setup emits these records to container output;
+Logflare and Supabase's optional logging override are not required. This
+collector reads them through the existing Docker source. Older deployments
+continue to send their unstructured messages through unchanged.
+
+Request, runtime, and internal records all keep
+`service="supabase-edge-functions"`. Filter with `function_log_stream` and
+the [Edge Function fields](fields.md#edge-functions-supabase-edge-functions).
+To check parsing, invoke an existing function with valid credentials while
+Vector is running, then query its function ID. A console message should have
+`function_log_stream="runtime"`; its request should have
+`function_log_stream="request"`, method, status, duration, and request ID.
+When present, `x-deno-execution-id` in the response should match the stored
+execution ID. `make verify-logs` only checks service presence.
+
 ## Switching backends
 
 ```bash

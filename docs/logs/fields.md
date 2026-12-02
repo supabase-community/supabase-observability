@@ -116,7 +116,9 @@ those, it adds one consistent field on top:
 | Postgres | `metadata.parsed.error_severity` | uppercase string | `ERROR` to `error`, `PANIC` to `fatal` |
 | Kong error | `severity` | string | direct, and overwritten in place |
 | REST | none | | always `info` |
-| Edge Functions | none | | always `info` |
+| Edge Functions request | `metadata.response.status_code` | number | `>=500` error, `>=400` warn, else info |
+| Edge Functions runtime/internal | `metadata.level` | string | `warning` to `warn`, otherwise direct |
+| Edge Functions unstructured | none | | defaults to `info` |
 
 Kong's error transform writes its own `.severity` first, and the
 normalizing step then rewrites that same field. What reaches the store is
@@ -144,9 +146,12 @@ Where its value comes from differs by service:
 
 | `_time` source | Services |
 | --- | --- |
-| Parsed from the log line | Envoy access, Envoy engine, Kong access, Kong error, REST |
+| Parsed from the log line | Envoy access, Envoy engine, Kong access, Kong error, REST, structured Edge Functions |
 | Docker's collection time, line's own time kept on `metadata.timestamp` | Auth, Storage |
-| Docker's collection time | Realtime, Edge Functions, Postgres, Supavisor |
+| Docker's collection time | Realtime, unstructured Edge Functions, Postgres, Supavisor |
+
+Structured Edge Functions also keep Docker's timestamp if the envelope's
+timestamp is missing or invalid. The shared future-timestamp guard still applies.
 
 The two rarely differ by more than the time it takes Vector to read the
 line. If cross-service ordering looks wrong, check which row a service is
@@ -486,23 +491,69 @@ which is why everything above is queryable.
 
 ### Edge Functions (`supabase-edge-functions`)
 
-edge-runtime writes unstructured text, so there is nothing to parse. This
-is the only service where `project` is renamed rather than kept or moved.
+With [Supabase PR #53134](https://github.com/supabase/supabase/pull/53134),
+the main and event workers emit `supabase.edge.logs.v1` JSON envelopes.
+Vector unpacks these into a readable message and the fields below. See
+[setup](README.md#structured-edge-function-logs) for the prerequisite.
 
 | Field | Type in the line | Example |
 | --- | --- | --- |
 | `metadata.project_ref` | string | `default` |
+| `function_log_stream` | string | `request`, `runtime`, or `internal` |
+| `metadata.function_id` | string | Function folder name, e.g. `hello` (request/runtime) |
+| `metadata.execution_id` | string | Worker ID, when available (request/runtime) |
+| `metadata.request_id` | string | Per-request UUID (request only) |
+| `metadata.request.method` | string | `GET` |
+| `metadata.request.pathname` | string | `/hello` (path seen by the main worker) |
+| `metadata.response.status_code` | number | `200` |
+| `metadata.execution_time_ms` | number | `42` |
+| `metadata.event_type` | string | `Boot`, `BootFailure`, `Log`, `UncaughtException`, `Shutdown` |
+| `metadata.level` | string | `info`, `warning`, `error`, `debug` (runtime/internal) |
+| `metadata.boot_time` | number | Boot time in milliseconds |
+| `metadata.reason` | string | Shutdown reason, e.g. `Memory` or `CPUTime` |
+| `metadata.cpu_time_used` | number | Runtime-reported CPU time |
+| `metadata.memory_used.total`, `.heap`, `.external` | number | Runtime-reported memory usage |
+| `metadata.dropped_count` | number | Console messages dropped by upstream throttling |
+| `metadata.synthetic` | boolean | `true` for a throttling summary |
+| `metadata.component` | string | `main` or `event-worker` (internal only) |
+| `metadata.error` | object or string | Internal error details |
 
-The whole line stays on `_msg`, and every line lands as `severity:"info"`.
-Search the text:
+Fields are optional and depend on the stream/event type. For example,
+authentication failures have a request ID but no worker execution ID.
+The parser copies the upstream field allowlist; payload fields cannot replace
+the collector's project identity or service labels. Invalid runtime/internal
+levels default to `info`.
+
+Execution IDs identify **workers**, which can serve multiple requests.
+Request IDs identify individual requests and currently appear only in request
+records. Filtering by execution ID finds related worker events, but does not
+prove which concurrent request produced a console message. The response header
+`x-deno-execution-id` provides the worker ID when available.
+
+`execution_time_ms` runs from main-handler entry until the response is ready,
+including authentication and dispatch. It excludes response transmission and
+does not measure the full gateway round trip.
+
+VictoriaLogs:
 
 ```
-appname:"supabase-edge-functions" AND _msg:"error" AND _time:15m
-appname:"supabase-edge-functions" AND _time:15m
+appname:"supabase-edge-functions" AND metadata.function_id:"hello" AND _time:15m
+appname:"supabase-edge-functions" AND function_log_stream:"request" AND severity:"error" AND _time:15m
+appname:"supabase-edge-functions" AND metadata.execution_id:"<worker-id>" AND _time:15m
+appname:"supabase-edge-functions" AND metadata.dropped_count:* AND _time:15m
 ```
 
-Structured logging for Edge Functions isn't covered yet, see
-[known-limitations.md](known-limitations.md#not-covered-yet).
+Loki:
+
+```logql
+{service="supabase-edge-functions"} | json | metadata_function_id="hello"
+{service="supabase-edge-functions"} | json | function_log_stream="runtime" | severity="error"
+{service="supabase-edge-functions"} | json | metadata_execution_id="<worker-id>"
+```
+
+These fields stay in the log body, not stream labels. Plain diagnostics, older
+deployments, malformed JSON, and unknown envelopes retain their original message
+and default to `severity:"info"`, without `function_log_stream`.
 
 ### Postgres (`supabase-db`)
 

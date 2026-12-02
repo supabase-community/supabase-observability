@@ -12,7 +12,7 @@ which.
 
 | Issue | Where it's from | Workaround |
 | --- | --- | --- |
-| REST and Edge Functions carry no severity field, so they always land as `severity:"info"` | Neither service prints a severity marker in its log line at all | Filter by `appname` and read the message |
+| REST and unstructured Edge Function lines default to `severity:"info"` | These lines carry no parsed severity marker; structured Edge Function records do carry level or HTTP status | Filter by `appname` and read the message |
 | `db_logs`'s severity regex is greedy - a `LOG:` line whose query text contains a word like `ERROR` can be misread as `error` | Upstream's `vector.yml`, same regex | Check the actual level in `_msg` |
 | Postgres continuation lines (`STATEMENT`, `DETAIL`, `HINT`, `CONTEXT`) fall through to `LOG` instead of inheriting their parent line's severity | Upstream's `vector.yml` does not tag these either | They immediately follow their `ERROR:` line, so query by time |
 | Gateway lines matching neither the access nor the error format are dropped by both transforms and never reach the store | Upstream's `vector.yml` uses the same abort-on-failure shape | Read them directly with `docker logs <gateway>`. See [pipeline internals](pipeline-internals.md#kong-and-envoy-each-split-into-two-transforms) for measured counts |
@@ -55,9 +55,23 @@ deliberate.
 
 ## Not covered yet
 
-Edge Functions structured logging, metrics, traces, per-service dashboards, and
+Metrics, traces, per-service dashboards, and
 Kubernetes are all tracked on the [repo README](../../README.md#status), not
 duplicated here.
+
+## Edge Function producer limits
+
+The upstream event worker limits console output to 100 messages per function
+per second and emits a summary with `metadata.dropped_count`. Lifecycle events
+bypass that quota. Console messages are sanitized and truncated upstream;
+Vector cannot recover the discarded content.
+
+Execution IDs identify workers, not individual requests; see the
+[field reference](fields.md#edge-functions-supabase-edge-functions) for
+correlation and duration semantics. If the event worker exits, functions that
+log can fail while the container still passes its TCP healthcheck. The
+[upstream PR](https://github.com/supabase/supabase/pull/53134) documents recovery
+by restarting the functions service.
 
 ## Reporting
 
