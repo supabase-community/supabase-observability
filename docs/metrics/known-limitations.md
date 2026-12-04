@@ -7,7 +7,7 @@ issue comes from, and whether there is a workaround.
 
 | Service | Status | Note |
 | --- | --- | --- |
-| Edge Functions | Not collected | Supabase's self-hosted compose runs the edge runtime without `--event-worker` (as of 2026-09-21) |
+| Edge Functions | Not collected | Edge Runtime has no metrics endpoint to scrape. It exports only traces over OTLP, and only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Request counts, errors and latency for Edge Functions come from the gateway's metrics |
 | Kong | Not scraped by default | `config/metrics/otel-collector.yaml` has a commented-out `supabase-kong` job, not verified against this stack. `overrides/metrics-envoy.yml` applies to Envoy only - leave it out of `COMPOSE_FILE` if you run Kong |
 | Studio, postgres-meta | Not collected | No scrape job defined |
 
