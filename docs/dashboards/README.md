@@ -49,6 +49,22 @@ rejected request usually means a client sends a missing or wrong API key.
 [Request fails, but the service shows nothing](../logs/troubleshooting.md#request-fails-but-the-service-shows-nothing)
 shows how to find those requests in the gateway's logs.
 
+## Open the Auth dashboard
+
+Open <http://127.0.0.1:3000/d/supabase-auth>. It is in the same **Supabase**
+folder.
+
+The dashboard follows the Auth page in Supabase Studio.
+[studio-alignment.md](studio-alignment.md#auth-dashboard) lists where it
+matches Studio and where it differs.
+
+| Row | What it answers |
+|---|---|
+| Usage | How many sign-in attempts, sign-ups and password reset requests does Auth receive? Sign In Attempts, Sign Ups and Password Reset Requests, counted from Auth's own metrics. |
+| Monitoring | Which errors does Auth return? Errors by status code at the gateway, and errors by Auth endpoint. |
+| Auth API Gateway | How many requests reach Auth, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Auth. |
+| Auth server | Can Auth send emails, and how long do its calls to Postgres take? Email attempts and failures, email rate limit hits and the time Auth's database calls take. Studio's Auth page has no charts for these. |
+
 ## When a panel turns red
 
 | Panel | What to look at first |
