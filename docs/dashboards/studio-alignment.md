@@ -230,24 +230,12 @@ dashboard's **API Gateway Auth Errors** does not count them.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
-| Sign In Processing Time, Sign In Processing Time Percentiles | Sign In Processing Time, as an average and the 50th, 95th and 99th percentiles | `http_server_request_duration_seconds{http_route="/token"}` for 2xx status codes |
-| Sign Up Processing Time, Sign Up Processing Time Percentiles | Sign Up Processing Time, as an average and the 50th, 95th and 99th percentiles | `http_server_request_duration_seconds{http_route="/signup"}` for 2xx status codes |
-
-- Studio shows the minimum and the maximum next to the average, and the
-  percentiles in a second chart. A histogram keeps no minimum or maximum, so
-  this dashboard shows the average and the percentiles in one chart.
-- The percentiles are estimated inside the histogram's buckets, which Auth
-  sets at 5, 10, 25, 50, 75, 100, 250 and 500 milliseconds and up.
-- **Sign In Processing Time** includes token refreshes. A refresh does not
-  check a password, so it is much faster than a sign-in, and the average is
-  lower than Studio's when clients refresh their sessions often.
-- The first requests after Auth starts, or after a route first returns a new
-  status code, do not appear in these charts until more requests follow,
-  because a rate needs two readings of the counter.
+| Sign In Processing Time, Sign In Processing Time Percentiles | Not shown | From Auth v2.199.0 (self-hosted 0.8.6), `http_server_request_duration_seconds` labels every request `http_route="/*"`, so sign-ins cannot be told apart from other requests. |
+| Sign Up Processing Time, Sign Up Processing Time Percentiles | Not shown | Same reason as Sign In Processing Time. |
 
 ### Auth API Gateway
 
-The fourth row has Studio's four charts for the requests that reach Auth.
+The third row has Studio's four charts for the requests that reach Auth.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
