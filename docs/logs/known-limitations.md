@@ -51,7 +51,8 @@ deliberate.
 | Realtime's metadata regex expects `time [level] msg` immediately, with no handling for the `key=value` pairs real lines carry in between, so those lines don't match and get no `metadata.level` | `(?:\S+=\S+ )*` plus `parse_key_value` |
 | Envoy's engine-log format has no transform upstream - access logs already route through the shared Kong transforms, but engine lines hit `kong_err`'s abort-on-parse-failure and are dropped | Separate `envoy_engine_logs` transform added |
 | No Supavisor route | Route added |
-
+| Edge Function request and internal records go to one Logflare source and runtime records to another, and the stream marker is deleted before sending | One transform keeps all three streams in the same store and keeps the marker as `function_log_stream` |
+| A runtime or internal `level` is copied as sent | A level that is missing or not a string becomes `info`, so the severity step cannot fail on it |
 
 ## Not covered yet
 
