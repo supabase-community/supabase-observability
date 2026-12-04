@@ -63,7 +63,7 @@ matches Studio and where it differs.
 | Usage | How many sign-in attempts, sign-ups and password reset requests does Auth receive? Sign In Attempts, Sign Ups and Password Reset Requests, counted from Auth's own metrics. |
 | Monitoring | Which errors does Auth return? Errors by status code at the gateway, and errors by Auth endpoint. |
 | Auth API Gateway | How many requests reach Auth, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Auth. |
-| Auth server | Can Auth send emails, and how fast are its database queries? Email attempts and failures, email rate limit hits and the time Auth's queries to Postgres take. Studio's Auth page has no charts for these. |
+| Auth server | Can Auth send emails, and how long do its calls to Postgres take? Email attempts and failures, email rate limit hits and the time Auth's database calls take. Studio's Auth page has no charts for these. |
 
 ## When a panel turns red
 

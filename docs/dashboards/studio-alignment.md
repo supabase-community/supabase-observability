@@ -274,13 +274,13 @@ metrics.
 |---|---|
 | Emails | `global_auth_email_send_operations_total` and `global_auth_email_send_errors_total` |
 | Email Rate Limit Hits | `gotrue_email_rate_limit_counter_total`, by `path` |
-| Database Query Time | `db_sql_latency_milliseconds_sum`, `db_sql_latency_milliseconds_count` and `db_sql_latency_milliseconds_bucket` |
+| Database Operation Time | `db_sql_latency_milliseconds_sum`, `db_sql_latency_milliseconds_count` and `db_sql_latency_milliseconds_bucket` |
 
 - **Emails** counts attempts. A failed email is in both Attempted and Failed,
   so the number of emails that went out is Attempted minus Failed.
-- Auth's connection gauges read zero whenever no query is running at the
+- Auth's connection gauges show only the connections that are open at the
   moment Auth is scraped, so they say little about load. The dashboard shows
-  how long queries take instead.
+  how long database calls take instead.
 
 ## Known limitations
 
