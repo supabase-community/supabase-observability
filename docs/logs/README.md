@@ -80,7 +80,7 @@ your query doesn't match it.
 
 ## Structured Edge Function logs
 
-Use a Supabase deployment containing
+Use self-hosted Supabase v0.8.6 or later, which contains
 [PR #53134](https://github.com/supabase/supabase/pull/53134): the updated
 `volumes/functions/main/` files (including `logging.ts` and `events/index.ts`)
 and the functions command arguments
