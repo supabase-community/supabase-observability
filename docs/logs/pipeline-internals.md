@@ -34,7 +34,7 @@ Docker json-log files
         │
         ├── storage ──────────── storage_logs         (Pino JSON)
         │
-        ├── functions ────────── functions_logs       (no parsing)
+        ├── functions ────────── functions_logs       (v1 JSON envelope, text fallback)
         │
         ├── db      ──────────── db_logs               (severity extraction)
         │
@@ -150,7 +150,7 @@ when a log is not showing up.
 | `kong_logs`, `kong_err` | **Drops it** |
 | `envoy_access_logs`, `envoy_engine_logs` | **Drops it** |
 | `auth_logs`, `rest_logs`, `realtime_logs`, `storage_logs`, `supavisor_logs`, `db_logs` | Passes through unparsed |
-| `functions_logs` | No parsing attempted, always passes through |
+| `functions_logs` | Unrecognized/malformed envelopes pass through unparsed |
 | `timestamp_guard` | Never blocks - an unparseable `.timestamp` just skips the clamp check |
 
 Kong and Envoy's drop-on-failure is deliberate, inherited from upstream's
@@ -309,7 +309,21 @@ project is how each one gets parsed.
 | Supavisor | `ts [key=value ...] [level] msg` | Same shape as Realtime |
 | Storage | Pino JSON | `level` is numeric, not a string |
 | Postgres | `ts UTC [pid] LEVEL: msg` | |
-| Edge Functions | Unstructured stderr | No parsing possible |
+| Edge Functions | `supabase.edge.logs.v1` JSON mixed with plain diagnostics | Request, runtime, and internal streams; unknown envelopes and text pass through |
+
+### Edge Function envelopes
+
+`functions_logs` follows the field allowlist introduced in
+[Supabase PR #53134](https://github.com/supabase/supabase/pull/53134).
+It unpacks recognized envelopes, parses their timestamps (falling back to
+Docker time), and leaves project identity and service labels controlled by
+the collector. Invalid runtime/internal levels fall back to `info` so they
+cannot abort the shared severity normalizer.
+
+Unlike upstream's separate Logflare destinations, both backends here receive
+all three streams through the same sink. `function_log_stream` stays in the
+log body for filtering. Function IDs, request IDs, and execution IDs are also
+body fields, not Loki labels or VictoriaLogs stream fields.
 
 ### REST's colon problem
 
