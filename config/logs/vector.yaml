@@ -217,7 +217,9 @@ transforms:
           if parsed.stream == "internal" {
             .metadata.level = string(parsed.metadata.level) ?? "info"
             .metadata.component = parsed.metadata.component
-            .metadata.error = parsed.metadata.error
+            if exists(parsed.metadata.error) {
+              .metadata.error = parsed.metadata.error
+            }
           } else {
             .metadata.function_id = parsed.metadata.function_id
             .metadata.execution_id = parsed.metadata.execution_id
