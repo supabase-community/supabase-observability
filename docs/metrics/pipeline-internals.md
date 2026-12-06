@@ -284,8 +284,9 @@ DATA_SOURCE_NAME=postgresql://postgres_exporter:<hex>@supabase-db:5432/...
   to grant it.
 - Supabase sets `log_statement=ddl`. It's hidden by
   `log_min_messages=fatal`, but once `SUPABASE_DB_LOG_LEVEL` is raised,
-  `ALTER ROLE ... PASSWORD` would land in Postgres' logs and then in the
-  log store. Turning `log_statement` off for the session prevents that.
+  `ALTER ROLE ... PASSWORD` would land in Postgres' logs. The log pipeline
+  masks it before the log store, but Docker's own log file would keep it.
+  Turning `log_statement` off for the session prevents that.
   supautils lets `postgres` change it.
 
 It needs `v0.20.0` or newer. Supabase's Postgres ships a setting,

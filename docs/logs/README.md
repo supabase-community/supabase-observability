@@ -399,6 +399,24 @@ which Supabase leaves at its default of `error` - a separate setting from
 the one below, controlling only whether *failed* queries get a `STATEMENT:`
 line.
 
+**Secrets in Postgres statements are masked before they reach the store.**
+Once `SUPABASE_DB_LOG_LEVEL` is raised, Postgres logs `CREATE ROLE` and
+`ALTER ROLE` statements, and Supabase's first start runs
+`ALTER USER ... WITH PASSWORD` for its own roles. The pipeline replaces
+everything from the `PASSWORD` keyword to the end of such an entry with
+`PASSWORD {REDACTED}`, including the copy on an error's `STATEMENT:` line.
+It also masks `password=...` in connection strings, the password in
+`postgresql://` URLs, and the arguments of `vault.create_secret()` and
+`vault.update_secret()`. Beyond passwords, it masks the API key in the
+`OPTIONS` of a server or user mapping, JWTs and `Bearer` tokens (such as
+the service role key in a Database Webhook trigger or a `pg_cron` job),
+and the value of an `ALTER ROLE ... SET` whose name contains `secret`,
+`password`, `token` or `key`. `{REDACTED}` is the same marker Supabase's
+platform logs use. The masking cannot recognize every statement (see
+[known-limitations.md](known-limitations.md)), so set passwords with psql's
+`\password`, which sends only a hash, or follow Supabase's guide
+[Provisioning Postgres role credentials without exposing them in logs](https://supabase.com/kb/troubleshooting/provisioning-credentials-without-log-exposure).
+
 **Schema changes (`CREATE`/`ALTER`/`DROP`) are not logged by default,
 despite `log_statement=ddl` being set** (see
 [Known upstream defaults that suppress logs](#known-upstream-defaults-that-suppress-logs)

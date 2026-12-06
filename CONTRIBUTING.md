@@ -19,6 +19,8 @@ Working on the pipeline itself and need `vector top`/`vrl`/`tap`? See
 bash -n scripts/*.sh
 docker exec supabase-observability-vector vector validate \
   --no-environment /etc/vector/base.yaml /etc/vector/backend.yaml
+docker run --rm -v "$PWD/config/logs:/cfg:ro" timberio/vector:0.56.0-debian \
+  test /cfg/vector.yaml /cfg/tests/db-secrets.yaml
 touch jwt
 docker run --rm \
   -v "$PWD/config/metrics/otel-collector.yaml:/etc/otel/base.yaml:ro" \
