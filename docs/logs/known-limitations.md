@@ -69,10 +69,12 @@ Vector cannot recover the discarded content.
 
 Execution IDs identify workers, not individual requests; see the
 [field reference](fields.md#edge-functions-supabase-edge-functions) for
-correlation and duration semantics. If the event worker exits, functions that
-log can fail while the container still passes its TCP healthcheck. The
-[upstream PR](https://github.com/supabase/supabase/pull/53134) documents recovery
-by restarting the functions service.
+correlation and duration semantics.
+
+If the event worker stops after startup, functions that write to the console
+can fail even while the `functions` container passes its TCP healthcheck.
+If this happens, run `docker compose restart functions` to bring the event
+worker back up. See the [upstream PR](https://github.com/supabase/supabase/pull/53134#solution).
 
 ## Reporting
 
