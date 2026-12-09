@@ -74,7 +74,7 @@ correlation and duration semantics.
 If the event worker stops after startup, functions that write to the console
 can fail even while the `functions` container passes its TCP healthcheck.
 If this happens, run `docker compose restart functions` to bring the event
-worker back up. See the [upstream PR](https://github.com/supabase/supabase/pull/53134#solution).
+worker back up.
 
 ## Reporting
 
