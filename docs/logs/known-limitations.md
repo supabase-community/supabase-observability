@@ -12,7 +12,7 @@ which.
 
 | Issue | Where it's from | Workaround |
 | --- | --- | --- |
-| REST and Edge Functions carry no severity field, so they always land as `severity:"info"` | Neither service prints a severity marker in its log line at all | Filter by `appname` and read the message |
+| REST and unstructured Edge Function lines default to `severity:"info"` | These lines carry no parsed severity marker; structured Edge Function records do carry level or HTTP status | Filter by `appname` and read the message |
 | `db_logs`'s severity regex is greedy - a `LOG:` line whose query text contains a word like `ERROR` can be misread as `error` | Upstream's `vector.yml`, same regex | Check the actual level in `_msg` |
 | Postgres continuation lines (`STATEMENT`, `DETAIL`, `HINT`, `CONTEXT`) fall through to `LOG` instead of inheriting their parent line's severity | Upstream's `vector.yml` does not tag these either | They immediately follow their `ERROR:` line, so query by time |
 | Gateway lines matching neither the access nor the error format are dropped by both transforms and never reach the store | Upstream's `vector.yml` uses the same abort-on-failure shape | Read them directly with `docker logs <gateway>`. See [pipeline internals](pipeline-internals.md#kong-and-envoy-each-split-into-two-transforms) for measured counts |
@@ -51,13 +51,30 @@ deliberate.
 | Realtime's metadata regex expects `time [level] msg` immediately, with no handling for the `key=value` pairs real lines carry in between, so those lines don't match and get no `metadata.level` | `(?:\S+=\S+ )*` plus `parse_key_value` |
 | Envoy's engine-log format has no transform upstream - access logs already route through the shared Kong transforms, but engine lines hit `kong_err`'s abort-on-parse-failure and are dropped | Separate `envoy_engine_logs` transform added |
 | No Supavisor route | Route added |
-
+| Edge Function request and internal records go to one Logflare source and runtime records to another, and the stream marker is deleted before sending | One transform keeps all three streams in the same store and keeps the marker as `function_log_stream` |
+| A runtime or internal `level` is copied as sent | A level that is missing or not a string becomes `info`, so the severity step cannot fail on it |
 
 ## Not covered yet
 
-Edge Functions structured logging, metrics, traces, per-service dashboards, and
+Metrics, traces, per-service dashboards, and
 Kubernetes are all tracked on the [repo README](../../README.md#status), not
 duplicated here.
+
+## Edge Function producer limits
+
+The upstream event worker limits console output to 100 messages per function
+per second and emits a summary with `metadata.dropped_count`. Lifecycle events
+bypass that quota. Console messages are sanitized and truncated upstream;
+Vector cannot recover the discarded content.
+
+Execution IDs identify workers, not individual requests; see the
+[field reference](fields.md#edge-functions-supabase-edge-functions) for
+correlation and duration semantics.
+
+If the event worker stops after startup, functions that write to the console
+can fail even while the `functions` container passes its TCP healthcheck.
+If this happens, run `docker compose restart functions` to bring the event
+worker back up.
 
 ## Reporting
 

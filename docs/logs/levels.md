@@ -128,7 +128,7 @@ Five services don't behave the way you'd expect from the table above:
 | Kong | Only the `error_log` is affected - access logs are written regardless of value |
 | Postgres | `debug5`-`debug1` never appear as a line label - Postgres always prints plain `DEBUG`. They only affect the threshold itself |
 | Supavisor | Levels below `info` are removed from the published image at compile time, so setting a lower level has no effect |
-| Edge Functions | Only the runtime's own internal logging is affected. How user functions' `console.log` output is captured isn't covered on this page |
+| Edge Functions | `RUST_LOG` affects Rust runtime diagnostics. Structured request logs, main-worker diagnostics, and event-worker console/lifecycle logs are emitted separately; see [structured logs](README.md#structured-edge-function-logs) |
 
 Postgres and Envoy are set through their container's `command:` array
 rather than an environment variable. A `command:` change cannot be picked
