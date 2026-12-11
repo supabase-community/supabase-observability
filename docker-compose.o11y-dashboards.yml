@@ -2,11 +2,44 @@ name: supabase-observability-dashboards
 
 services:
 
+  render-dashboards:
+    image: golang:1.25-bookworm
+    restart: "no"
+    environment:
+      BACKEND_LOGS: ${BACKEND_LOGS:-victorialogs}
+      BACKEND_METRICS: ${BACKEND_METRICS:-victoriametrics}
+      GOCACHE: /go/build-cache
+    volumes:
+      - ./config/dashboards:/src:ro
+      - dashboard_files:/dashboards
+      - dashboard_render_cache:/go
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p /go/grafonnet
+        cd /go/grafonnet
+        cp /src/jsonnetfile.json /src/jsonnetfile.lock.json .
+        go run github.com/jsonnet-bundler/jsonnet-bundler/cmd/jb@v0.6.0 install
+
+        rendered=$$(mktemp -d)
+        trap 'rm -rf "$$rendered"' EXIT
+        go run github.com/google/go-jsonnet/cmd/jsonnet@v0.22.0 -J vendor \
+          -V BACKEND_LOGS="$$BACKEND_LOGS" -V BACKEND_METRICS="$$BACKEND_METRICS" \
+          -m "$$rendered" /src/main.jsonnet
+
+        # Publish complete files for Grafana's provisioning watcher.
+        for file in "$$rendered"/*.json; do
+          pending=$$(mktemp /dashboards/.pending.XXXXXX)
+          install -m 0644 "$$file" "$$pending"
+          mv -f "$$pending" "/dashboards/$${file##*/}"
+        done
+
   grafana:
-    # Pinned to 12.4.x on purpose: Grafana 13 exports dashboards in schema
-    # v2, which file-based provisioning rejects (grafana/grafana#123607).
-    # Moving to 13.x is its own change.
+    # Grafana 12 uses the classic dashboard schema for file provisioning.
     image: grafana/grafana:12.4.13
+    depends_on:
+      render-dashboards:
+        condition: service_completed_successfully
     container_name: supabase-observability-grafana
     restart: unless-stopped
     ports:
@@ -31,10 +64,7 @@ services:
       - ./config/metrics/backends/${BACKEND_METRICS:-victoriametrics}/grafana-datasource.yaml:/etc/grafana/provisioning/datasources/metrics.yaml:ro
       - ./config/logs/backends/${BACKEND_LOGS:-victorialogs}/grafana-datasource.yaml:/etc/grafana/provisioning/datasources/logs.yaml:ro
       - ./config/dashboards/grafana-provider.yaml:/etc/grafana/provisioning/dashboards/supabase.yaml:ro
-      # The whole folder is mounted, so Grafana loads every .json file in
-      # config/dashboards/ as a dashboard. To add a dashboard, add its JSON
-      # file to that folder. This compose file does not change.
-      - ./config/dashboards:/etc/grafana/dashboards:ro
+      - dashboard_files:/etc/grafana/dashboards:ro
 
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
@@ -51,3 +81,5 @@ networks:
 
 volumes:
   grafana_data:
+  dashboard_files:
+  dashboard_render_cache:
