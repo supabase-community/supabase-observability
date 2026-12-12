@@ -276,9 +276,14 @@ transforms:
               text = replace(text, r'(?i)\bbearer\s+[^\s\x27"\\,}]+', "Bearer {REDACTED}")
               text = replace(text, r'\beyJ[\w-]*\.[\w-]+\.[\w-]+', "{REDACTED}")
               text = replace(text, r'\bsb_secret_[\w-]+', "sb_secret_{REDACTED}")
-              text = replace(text, r'(?is)\bvault\.create_secret\s*\(.*', "vault.create_secret({REDACTED}")
-              text = replace(text, r'(?is)\bvault\.update_secret\s*\(.*', "vault.update_secret({REDACTED}")
-              text = replace(text, r'(?is)\bvault\.secrets\b.*', "vault.secrets {REDACTED}")
+              # Vault names may be quoted, spaced or commented, and the schema
+              # may be left out when search_path includes vault.
+              text = replace_with(text, r'(?is)((?:\b|")(?:vault"?(?:\s|/\*.*?\*/)*\.(?:\s|/\*.*?\*/)*"?)?(?:create|update)_secret"?(?:\s|/\*.*?\*/)*\().*') -> |m| {
+                  string!(m.captures[0]) + "{REDACTED}"
+              }
+              text = replace_with(text, r'(?is)((?:\b|")vault"?(?:\s|/\*.*?\*/)*\.(?:\s|/\*.*?\*/)*"?secrets(?:"|\b)).*') -> |m| {
+                  string!(m.captures[0]) + " {REDACTED}"
+              }
               text
           } else {
               value
