@@ -35,7 +35,7 @@ pipeline, where Vector collects and the log store stores.
 otel-collector    --config=base.yaml --config=backend.yaml    (merged into one)
 │
 ├── receivers                                        config/metrics/otel-collector.yaml
-│   ├── prometheus        7 scrape jobs, pull
+│   ├── prometheus        8 default scrape jobs, pull
 │   └── otlp              gRPC on 0.0.0.0:4317, Storage pushes here
 │
 ├── processors                                       config/metrics/otel-collector.yaml
