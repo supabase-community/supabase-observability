@@ -9,6 +9,24 @@ sources:
     type: docker_logs
     exclude_containers:
       - supabase-observability   # avoid ingesting our own stack's logs
+      - supabase-db              # read by docker_db below
+
+  # Postgres writes one log entry as several lines: a statement that spans
+  # lines continues on lines that start with a tab, and an error continues
+  # on DETAIL, HINT, QUERY, CONTEXT, LOCATION and STATEMENT lines. Joining
+  # them keeps each entry in one event, so db_secrets below sees a whole
+  # statement together with the error it caused. The label must be the first
+  # one on the line: a line whose text reaches a severity such as ERROR:
+  # first starts a new entry, even if DETAIL: appears later in its message.
+  docker_db:
+    type: docker_logs
+    include_containers:
+      - supabase-db
+    multiline:
+      start_pattern: '^[^\t]'
+      condition_pattern: '^\t|^(?:[^\t:]|:[^\t ]|: [^\t ])*(?:DETAIL|HINT|QUERY|CONTEXT|LOCATION|STATEMENT):  '
+      mode: continue_through
+      timeout_ms: 1000
 
 transforms:
   # Strip Docker-internal fields, rename to match upstream's
@@ -18,6 +36,7 @@ transforms:
     type: remap
     inputs:
       - docker_host
+      - docker_db
     source: |-
       .project = "default"
       .event_message = del(.message)
@@ -269,12 +288,59 @@ transforms:
           del(.metadata.time)
       }
 
+  # Masks secrets across all string fields in Postgres log entries: role and
+  # server passwords, connection-string passwords, API keys in server OPTIONS,
+  # JWTs and Bearer tokens (webhooks, pg_cron jobs), and Vault writes.
+  # No dollar signs below: Vector 0.57 changed how config handles them.
+  # https://vector.dev/highlights/2026-07-14-0-57-0-upgrade-guide/
+  db_secrets:
+    type: remap
+    inputs:
+      - router.db
+    source: |-
+      . = map_values(., recursive: true) -> |value| {
+          if is_string(value) && match(string!(value), r'(?i)password|options|secret|token|key|bearer|eyJ|://|vault\.') {
+              text = string!(value)
+              if match(text, r'(?is)\b(?:create|alter)\b.*\b(?:role|user|group|server|subscription)\b') && match(text, r'(?i)\b(?:password|options)\b') {
+                  text = replace(text, r'(?i)\bat or near "[^\n]*"', "at or near \"{REDACTED}\"")
+                  text = replace(text, r'(?i)\brole option "[^\n]*"', "role option \"{REDACTED}\"")
+                  text = replace(text, r'(?is)\bpassword\b.*', "PASSWORD {REDACTED}")
+                  if match(text, r'(?i)\bserver\b') {
+                      text = replace(text, r'(?is)\boptions\b.*', "OPTIONS {REDACTED}")
+                  }
+              }
+              if match(text, r'(?is)\balter\b.*\b(?:role|user|database|system)\b') {
+                  text = replace_with(text, r'(?is)(\bset\s+"?[\w.]*(?:secret|password|token|key)[\w.]*"?\s*(?:=|\bto\b)).*') -> |m| {
+                      string!(m.captures[0]) + " {REDACTED}"
+                  }
+              }
+              text = replace(text, r'(?is)\bpassword\s*=.*', "password={REDACTED}")
+              text = replace_with(text, r'(?i)\b([a-z][a-z0-9+.-]*://[^\s\x27":/@]*:)(?:[^\s\x27"]|\x27\x27)*@') -> |m| {
+                  string!(m.captures[0]) + "{REDACTED}@"
+              }
+              text = replace(text, r'(?i)\bbearer\s+[^\s\x27"\\,}]+', "Bearer {REDACTED}")
+              text = replace(text, r'\beyJ[\w-]*\.[\w-]+\.[\w-]+', "{REDACTED}")
+              text = replace(text, r'\bsb_secret_[\w-]+', "sb_secret_{REDACTED}")
+              # Vault names may be quoted, spaced or commented, and the schema
+              # may be left out when search_path includes vault.
+              text = replace_with(text, r'(?is)((?:\b|")(?:vault"?(?:\s|/\*.*?\*/)*\.(?:\s|/\*.*?\*/)*"?)?(?:create|update)_secret"?(?:\s|/\*.*?\*/)*\().*') -> |m| {
+                  string!(m.captures[0]) + "{REDACTED}"
+              }
+              text = replace_with(text, r'(?is)((?:\b|")vault"?(?:\s|/\*.*?\*/)*\.(?:\s|/\*.*?\*/)*"?secrets(?:"|\b)).*') -> |m| {
+                  string!(m.captures[0]) + " {REDACTED}"
+              }
+              text
+          } else {
+              value
+          }
+      }
+
   # Postgres doesn't tag severity consistently on stderr;
   # normalize whatever's found into one error_severity field.
   db_logs:
     type: remap
     inputs:
-      - router.db
+      - db_secrets
     source: |-
       .metadata.host = "db-default"
       .metadata.parsed.timestamp = .timestamp
@@ -295,6 +361,16 @@ transforms:
           .metadata.parsed.error_severity = "log"
       }
       .metadata.parsed.error_severity = upcase!(.metadata.parsed.error_severity)
+
+      # Loki and VictoriaLogs both drop an entry over 256 KB, and a joined entry
+      # can grow past that, for example a statement thousands of lines long.
+      # 40,000 characters stay under the limit even when JSON escapes every
+      # character to six bytes. Secrets are already masked at this point.
+      message = string(.event_message) ?? ""
+      if strlen(message) > 40000 {
+          .event_message = truncate(message, 40000) + "\n[entry truncated by the log pipeline]"
+          .metadata.truncated = true
+      }
 
   # Supavisor route, not present in upstream's vector.yml.
   supavisor_logs_filtered:

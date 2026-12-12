@@ -186,7 +186,10 @@ if [ "$check_loki" -eq 1 ]; then
   echo "Waiting for Loki to flush (chunk_idle_period + flush_check_period)..."
   sleep 40
 else
-  sleep 5
+  # Envoy writes its access log in batches, so its lines reach the store
+  # about 7 to 8 seconds after the request. Wait longer than that.
+  echo "Waiting for the gateway's access log to flush..."
+  sleep 15
 fi
 echo
 

@@ -26,6 +26,12 @@ jobs:
               timberio/vector:0.56.0-debian \
               validate --no-environment /cfg/vector.yaml /backends/$b/vector-sink.yaml
           done
+      - name: Vector unit tests
+        run: |
+          docker run --rm \
+            -v "$PWD/config/logs:/cfg:ro" \
+            timberio/vector:0.56.0-debian \
+            test /cfg/vector.yaml /cfg/tests/db-secrets.yaml
       - name: Compose and collector config, metrics
         run: |
           touch jwt .metrics-secrets.env

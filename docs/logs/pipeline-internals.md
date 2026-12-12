@@ -12,7 +12,8 @@ on it see [debugging.md](debugging.md).
 Docker json-log files
         │
         ▼
-  docker_host           (source: docker_logs)
+  docker_host           (source: docker_logs, every container except supabase-db)
+  docker_db             (source: docker_logs, supabase-db, one event per Postgres entry)
         │
         ▼
   project_logs          (strip Docker fields, set .appname and .service)
@@ -36,7 +37,7 @@ Docker json-log files
         │
         ├── functions ────────── functions_logs       (v1 JSON envelope, text fallback)
         │
-        ├── db      ──────────── db_logs               (severity extraction)
+        ├── db      ──────────── db_secrets → db_logs (secret masking, severity extraction)
         │
         ├── supavisor ────────── supavisor_logs_filtered → supavisor_logs
         │
@@ -152,6 +153,7 @@ when a log is not showing up.
 | `auth_logs`, `rest_logs`, `realtime_logs`, `storage_logs`, `supavisor_logs`, `db_logs` | Passes through unparsed |
 | `functions_logs` | Unrecognized/malformed envelopes pass through unparsed |
 | `timestamp_guard` | Never blocks - an unparseable `.timestamp` just skips the clamp check |
+| `db_secrets` | No parsing attempted, always passes through with secrets masked |
 
 Kong and Envoy's drop-on-failure is deliberate, inherited from upstream's
 own reasoning (their comment: `# Ignores non nginx errors since they are
