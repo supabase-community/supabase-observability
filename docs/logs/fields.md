@@ -528,7 +528,9 @@ contains a word like `ERROR`. See [known-limitations.md](known-limitations.md).
 An error's `DETAIL`, `HINT`, `CONTEXT` and `STATEMENT` lines, and the
 continued lines of a statement that spans several lines, are joined to the
 entry they belong to. `event_message` can therefore hold several lines, and
-the event takes the severity of its first line.
+the event takes the severity of its first line. An entry longer than 40,000
+characters is cut there, because Loki and VictoriaLogs drop an entry over
+256 KB. See `metadata.truncated` under [Diagnostic fields](#diagnostic-fields).
 [README.md](README.md#security-considerations) explains how secrets in
 those entries are masked.
 
@@ -576,13 +578,14 @@ Realtime. See
 
 ## Diagnostic fields
 
-Two fields appear only when the pipeline had to substitute a value it could
-not use as printed. The event still reaches the store either way, and the
+These fields appear only when the pipeline had to change a value it could
+not store as printed. The event still reaches the store either way, and the
 field records what happened.
 
 | Field | Appears when | Holds |
 | --- | --- | --- |
 | `metadata.timestamp_future` | A timestamp was more than 60 seconds ahead of ingest time and was replaced with the current time | The original timestamp |
+| `metadata.truncated` | A Postgres entry was longer than 40,000 characters, so `event_message` was cut there and ends with `[entry truncated by the log pipeline]` | `true` |
 | `metadata.timestamp_parse_error` | Envoy's internal timestamp did not match the expected format, so Docker's collection time was used | The unparsed text |
 
 ```

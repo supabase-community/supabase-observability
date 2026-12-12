@@ -319,6 +319,16 @@ transforms:
       }
       .metadata.parsed.error_severity = upcase!(.metadata.parsed.error_severity)
 
+      # Loki and VictoriaLogs both drop an entry over 256 KB, and a joined entry
+      # can grow past that, for example a statement thousands of lines long.
+      # 40,000 characters stay under the limit even when JSON escapes every
+      # character to six bytes. Secrets are already masked at this point.
+      message = string(.event_message) ?? ""
+      if strlen(message) > 40000 {
+          .event_message = truncate(message, 40000) + "\n[entry truncated by the log pipeline]"
+          .metadata.truncated = true
+      }
+
   # Supavisor route, not present in upstream's vector.yml.
   supavisor_logs_filtered:
     type: filter
