@@ -15,14 +15,16 @@ sources:
   # lines continues on lines that start with a tab, and an error continues
   # on DETAIL, HINT, QUERY, CONTEXT, LOCATION and STATEMENT lines. Joining
   # them keeps each entry in one event, so db_secrets below sees a whole
-  # statement together with the error it caused.
+  # statement together with the error it caused. The label must be the first
+  # one on the line: a line whose text reaches a severity such as ERROR:
+  # first starts a new entry, even if DETAIL: appears later in its message.
   docker_db:
     type: docker_logs
     include_containers:
       - supabase-db
     multiline:
       start_pattern: '^[^\t]'
-      condition_pattern: '^\t|^[^\t]*?(?:DETAIL|HINT|QUERY|CONTEXT|LOCATION|STATEMENT):  '
+      condition_pattern: '^\t|^(?:[^\t:]|:[^\t ]|: [^\t ])*(?:DETAIL|HINT|QUERY|CONTEXT|LOCATION|STATEMENT):  '
       mode: continue_through
       timeout_ms: 1000
 
