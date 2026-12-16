@@ -79,6 +79,21 @@ matches Studio and where it differs.
 | Data API | How many requests reach PostgREST, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for PostgREST. |
 | PostgREST | Is PostgREST running out of database connections, or failing to read the schema? Pool connections, requests waiting for a connection and timeouts, schema cache loads and the JWT cache hit ratio. Studio's Data API page has no charts for these. |
 
+## Open the Realtime dashboard
+
+Open <http://127.0.0.1:3000/d/supabase-realtime>. It is in the same
+**Supabase** folder.
+
+The dashboard follows the Realtime page in Supabase Studio.
+[studio-alignment.md](studio-alignment.md#realtime-dashboard) lists where it
+matches Studio and where it differs.
+
+| Row | What it answers |
+|---|---|
+| Realtime | How many clients are connected, how many messages go through Realtime, how large are they, and how long do database broadcasts and private channel checks take? Connected Clients, Broadcast Events, Presence Events, Postgres Changes Events, Rate of Channel Joins, Message Payload Size, Broadcast From Database Replication Lag and the read and write RLS execution times, from Realtime's own metrics. |
+| Realtime API Gateway | How many requests reach Realtime, how many fail, and how fast does Realtime's HTTP API answer? Total Requests, Response Errors and Response Speed for Realtime. |
+| Realtime server | Why do channel joins fail, and how much data goes over the WebSocket connections? Channel join errors by error code and WebSocket traffic. Studio's Realtime page has no charts for these. |
+
 ## When a panel turns red
 
 | Panel | What to look at first |

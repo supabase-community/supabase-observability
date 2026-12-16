@@ -347,6 +347,106 @@ requests, so the first row reads Envoy's metrics instead.
 | Schema Cache Loads | `pgrst_schema_cache_loads_total`, by `status` |
 | JWT Cache Hit Ratio | `pgrst_jwt_cache_hits_total` divided by `pgrst_jwt_cache_requests_total` |
 
+## Realtime dashboard
+
+Grafana loads the dashboard from `config/dashboards/realtime.json`. It follows
+the Realtime page in Studio's Observability section and uses that page's chart
+names. Studio builds the first row from Realtime's metrics and the Realtime API
+Gateway row from the gateway's request logs. This dashboard reads Realtime's
+own metrics, which the metrics stack
+[scrapes from Realtime's metrics endpoint](../metrics/README.md#what-gets-scraped),
+and the Envoy gateway's metrics for the `realtime` cluster, so it works with any
+Prometheus-compatible metrics backend.
+
+Every chart that counts events, joins, requests, errors or bytes draws each bar
+as a rate per second, and the legend shows the total for the selected time
+range. Studio's charts draw a count for each interval.
+
+### Realtime
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Connected Clients | Connected Clients | `realtime_connections_global_connected` |
+| Broadcast Events | Broadcast Events | `realtime_channel_global_events_total` |
+| Presence Events | Presence Events | `realtime_channel_global_presence_events_total` |
+| Postgres Changes Events | Postgres Changes Events | `realtime_channel_global_db_events_total` |
+| Rate of Channel Joins | Rate of Channel Joins | `realtime_channel_global_joins_total` |
+| Message Payload Size | Message Payload Size, as a median and an average | `realtime_payload_size_bucket`, `realtime_payload_size_sum` and `realtime_payload_size_count` |
+| Broadcast From Database Replication Lag | Broadcast From Database Replication Lag, as a median and an average | `realtime_tenants_broadcast_from_database_latency_committed_at_bucket`, `_sum` and `_count` |
+| (Read) Private Channel Subscription RLS Execution Time | (Read) Private Channel Subscription RLS Execution Time, as a median and an average | `realtime_tenants_read_authorization_check_bucket`, `_sum` and `_count` |
+| (Write) Private Channel Subscription RLS Execution Time | (Write) Private Channel Subscription RLS Execution Time, as a median and an average | `realtime_tenants_write_authorization_check_bucket`, `_sum` and `_count` |
+
+Realtime keeps most of these counts twice: once for each tenant, in metrics
+with a `tenant` label, and once for the whole server, in metrics with `global`
+in their names. Realtime removes a tenant's metrics 10 to 40
+minutes after the tenant's last client disconnects, and a removed counter
+starts again from zero, so the charts read the whole-server metrics wherever
+Realtime has them. A self-hosted stack runs one tenant, so both give the same
+numbers.
+
+- **Broadcast Events** counts each message a client sends and each copy
+  Realtime delivers to a subscriber, which is the count Realtime checks against
+  its limit on events per second. **Presence Events** and **Postgres Changes
+  Events** count the same way for their own limits.
+- **Message Payload Size** shows the median that Studio shows, plus an
+  average. Realtime sorts sizes into buckets, the smallest of which holds every
+  size up to 250 bytes, so the median is estimated within a bucket. The average
+  comes from the exact sum of the sizes, so it is exact.
+- **Broadcast From Database Replication Lag** and the two **RLS Execution
+  Time** charts read the tenant metrics, because Realtime has no whole-server
+  metric for them. After Realtime removes the tenant's metrics, each chart
+  needs two readings before it shows values again. Like **Message Payload
+  Size**, each chart shows the median that Studio shows, plus an average.
+
+### Realtime API Gateway
+
+The second row has Studio's three charts for the requests that reach Realtime.
+Studio's Realtime page leaves out Network Traffic, so this row does too.
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_total{envoy_cluster_name="realtime",envoy_response_code=""}` |
+| Response Errors | Response Errors, split into 4xx and 5xx | `envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="realtime"}` for status classes 4 and 5 |
+| Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `realtime` |
+| Top routes under Total Requests, Response Errors and Response Speed | Not shown | Envoy's metrics have no request path. |
+| Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
+
+`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy also
+writes one series with that name for each response code, and the filter keeps
+only the series that counts every request, so each request is counted once.
+
+The numbers differ from Studio's in these ways.
+
+- **Total Requests** and **Response Errors** count the requests that reach
+  Realtime. Studio counts every request to a `/realtime` path in the gateway's
+  logs, which also includes the requests that the gateway rejects itself, such
+  as a request with a missing or wrong API key or a request to Realtime's
+  tenant API, which the gateway blocks.
+- **Total Requests** counts each WebSocket connection once, when the client
+  opens it.
+- **Response Speed** shows the average that Studio shows, plus a 95th
+  percentile. Envoy records no response time for WebSocket connections, so the
+  chart covers only Realtime's HTTP API requests, such as broadcasts sent over
+  REST.
+
+### Realtime server
+
+The last row has no counterpart on Studio's Realtime page. It reads Realtime's
+own metrics.
+
+| Panel | Metric |
+|---|---|
+| Channel Join Errors | `realtime_channel_global_error_total`, by `code` |
+| WebSocket Traffic | `realtime_channel_global_input_bytes_total` for ingress and `realtime_channel_global_output_bytes_total` for egress |
+
+- **Channel Join Errors** shows the error codes that Realtime returns when a
+  client cannot join a channel. Supabase's
+  [Realtime error codes](https://supabase.com/docs/guides/realtime/error_codes)
+  page explains each code. Realtime logs an expired or invalid token as a
+  warning, not an error, so those joins are not counted.
+- **WebSocket Traffic** counts the bytes on the WebSocket connections between
+  the clients and Realtime, including the WebSocket framing.
+
 ## Known limitations
 
 See [known-limitations.md](known-limitations.md).
