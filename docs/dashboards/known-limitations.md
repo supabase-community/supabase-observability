@@ -18,7 +18,7 @@ make, that the dashboards cannot show.
 | Database in the **Service health** table | Studio builds this row from Postgres log events by severity, and the Overview reads only metrics. |
 | 401 and 403 failures | The gateway's own totals group responses only by class, so 401 and 403 cannot be told apart from 404. |
 | Sessions that block other sessions | postgres-exporter has no metric for blocking sessions. Studio's **Database Connections** page, under Observability, shows them live on self-hosted Supabase as well. |
-| Storage in **Targets down** | Storage pushes its metrics instead of being scraped, so it has no `up` series. |
+| Storage in **Targets down** | Storage pushes its metrics instead of being scraped, so it has no `up` series and **Targets down** cannot show when Storage stops. |
 | Auth Activity (Auth dashboard) | Studio counts distinct users from Auth's logs, and Auth's metrics have no user. |
 | Sign-in types (Auth dashboard) | The sign-in type is the request's `grant_type` parameter, which neither Auth's metrics nor Envoy's metrics record, so **Sign In Attempts** cannot split password, PKCE, refresh token and ID token sign-ins the way Studio does. |
 | Auth Errors by Code (Auth dashboard) | The error code is only in a response header, which neither Envoy's metrics nor Auth's metrics carry. The dashboard shows **Auth Errors by Route** instead. |
@@ -30,6 +30,9 @@ make, that the dashboards cannot show.
 | Add filter (Data API dashboard) | Studio filters the charts with fields from its request logs. Envoy's metrics have no request path or other log fields, so the dashboard has no filter. |
 | Requests by Geography (API Gateway dashboard) | Studio maps each request to its country from its request logs. Envoy's metrics carry no country. |
 | Top routes (API Gateway dashboard) | Envoy's metrics have no request path, so the API Gateway dashboard cannot list the busiest, failing or slowest routes the way Studio does. |
+| Request Caching (Storage dashboard) | Studio counts the requests that Supabase's CDN answers from its cache. A self-hosted stack has no CDN in front of Storage, so no request is answered from a cache, and Total Requests counts all of them. |
+| Top routes and Top Cache Misses (Storage dashboard) | Envoy's metrics have no request path, so the Storage dashboard cannot list the busiest or slowest routes or the cache misses the way Studio does. |
+| Add filter (Storage dashboard) | Studio filters the charts with fields from its request logs. Envoy's metrics have no request path or other log fields, so the dashboard has no filter. |
 | Kong gateway | The Overview's **Service health** row and the API Gateway dashboard read Envoy's metrics, so they stay empty when you run the Kong override. Supabase has marked the Kong override for removal in a future release, and Envoy is the default gateway. |
 
 ## Numbers that differ from Studio's or from Supabase's detection checks
@@ -53,3 +56,6 @@ make, that the dashboards cannot show.
 | Network Traffic (Data API dashboard) | The panel counts every byte on the connection between the gateway and PostgREST, headers included. Studio's chart shows ingress only, as the sum of the `Content-Length` header of each request, so the panel's numbers are larger. |
 | Response Speed (API Gateway dashboard) | The panel does not count requests the gateway rejected itself, because they never reach a service and so have no response time. Realtime's response time covers only its HTTP API requests, such as broadcasts sent over REST, because Envoy records no response time for WebSocket connections. |
 | Network Traffic (API Gateway dashboard) | The panel counts every byte on the connections between the gateway and the services, headers included. Studio's chart shows ingress only, as the sum of the `Content-Length` header of each request, so the panel's numbers are larger. |
+| Response Speed (Storage dashboard) | Envoy measures until Storage's response is complete, so an upload or a download of a large file counts the whole transfer. |
+| Network Traffic (Storage dashboard) | The panel counts every byte on the connection between the gateway and Storage, headers included. Studio's chart shows ingress only, as the sum of the `Content-Length` header of each request, so the panel's numbers are larger. |
+| Response Time by Operation (Storage dashboard) | Storage creates the series for an operation the first time a request for it arrives after Storage starts, and pushes its metrics every 60 seconds, so a new operation's line appears after two pushes. |
