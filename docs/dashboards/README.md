@@ -79,6 +79,20 @@ matches Studio and where it differs.
 | Data API | How many requests reach PostgREST, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for PostgREST. |
 | PostgREST | Is PostgREST running out of database connections, or failing to read the schema? Pool connections, requests waiting for a connection and timeouts, schema cache loads and the JWT cache hit ratio. Studio's Data API page has no charts for these. |
 
+## Open the Storage dashboard
+
+Open <http://127.0.0.1:3000/d/supabase-storage>. It is in the same
+**Supabase** folder.
+
+The dashboard follows the Storage page in Supabase Studio.
+[studio-alignment.md](studio-alignment.md#storage-dashboard) lists where it
+matches Studio and where it differs.
+
+| Row | What it answers |
+|---|---|
+| Storage | How many requests reach Storage, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Storage. |
+| Storage server | Which Storage operation is slow, how long do Storage's database queries take, and how many database connections does Storage hold? Response time by operation, database query time and database connections. Studio's Storage page has no charts for these. |
+
 ## When a panel turns red
 
 | Panel | What to look at first |
