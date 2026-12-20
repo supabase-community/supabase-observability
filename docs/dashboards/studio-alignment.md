@@ -347,6 +347,73 @@ requests, so the first row reads Envoy's metrics instead.
 | Schema Cache Loads | `pgrst_schema_cache_loads_total`, by `status` |
 | JWT Cache Hit Ratio | `pgrst_jwt_cache_hits_total` divided by `pgrst_jwt_cache_requests_total` |
 
+## Database dashboard
+
+Grafana loads the dashboard from `config/dashboards/database.json`. It follows
+the Database page in Studio's Observability section and uses that page's chart
+names. Studio builds that page from the platform's host metrics and from
+Postgres. This dashboard reads postgres-exporter's metrics and Supavisor's own
+metrics, which the metrics stack
+[scrapes](../metrics/README.md#what-gets-scraped), so it works with any
+Prometheus-compatible metrics backend.
+
+### Database
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Database Connections | Database Connections, stacked by role, the same chart as on the Overview | `pg_stat_activity_count` by `usename`, and `pg_settings_max_connections` |
+| Shared Pooler (Supavisor) client connections | Shared Pooler (Supavisor) client connections | `supavisor_connections_active` |
+| Disk Usage | Disk Usage, for the databases and the WAL | `pg_database_size_bytes` and `pg_wal_size_bytes` |
+| Database Size | Database Size, for each database | `pg_database_size_bytes` |
+| Memory usage, Memory commitment, CPU usage, Network throughput, Disk IOPS and Disk throughput | Not shown | These need host metrics, which are not among the [metrics this stack collects](../metrics/README.md#what-gets-scraped) yet. |
+| Disk IO Burst Balance | Not shown | This is the burst balance of the managed platform's disks. Self-hosted disks have no equivalent value. |
+| Dedicated Pooler Client Connections | Not shown | Supabase's compose file runs Supavisor and no dedicated PgBouncer. |
+| Replication lag | Not shown | This is the lag of the managed platform's read replicas. A self-hosted stack has none. |
+
+- **Shared Pooler (Supavisor) client connections** reads the metric that
+  Studio reads. Supavisor updates it only while a client application is
+  connected. After the last client of an application disconnects, the chart
+  keeps showing that application's last count until Supavisor removes the
+  pool's metrics. Supavisor stops a pool two minutes after the pool's last
+  client disconnects, and removes the pool's metrics 30 to 60 minutes later.
+- **Disk Usage** stacks the size of every database and the size of the WAL.
+  Studio also shows the space the system uses and the size of the disk, which
+  need host metrics.
+- **Database Size** shows the size of each database over time, without the
+  template databases. Studio shows the space used, the size of the disk and
+  the largest tables, from a SQL query.
+
+### Postgres
+
+The second row has no counterpart on Studio's Database page. It reads
+postgres-exporter's metrics for the `postgres` database, the database your
+project uses, the same way the Overview's Database row does.
+
+| Panel | Metric |
+|---|---|
+| Transactions | `pg_stat_database_xact_commit_total` and `pg_stat_database_xact_rollback_total` |
+| Rows | `pg_stat_database_tup_fetched_total`, `pg_stat_database_tup_inserted_total`, `pg_stat_database_tup_updated_total` and `pg_stat_database_tup_deleted_total` |
+| Cache Hit Ratio | `pg_stat_database_blks_hit_total` and `pg_stat_database_blks_read_total` |
+| Temporary Files | `pg_stat_database_temp_bytes_total` |
+| Deadlocks | `pg_stat_database_deadlocks_total` |
+| Locks | `pg_locks_count`, by `mode` |
+
+### Supavisor
+
+The last row has no counterpart on Studio's Database page. It reads
+Supavisor's own metrics.
+
+| Panel | Metric |
+|---|---|
+| Client Connection Errors | `supavisor_client_errors_total`, by `code` |
+| Query Duration | `supavisor_client_query_duration_bucket`, `supavisor_client_query_duration_sum` and `supavisor_client_query_duration_count` |
+
+Supabase's own services connect to Postgres directly, not through Supavisor.
+Supavisor serves the clients that connect to the ports Supabase's compose file
+publishes for it, `POSTGRES_PORT` for session mode and
+`POOLER_PROXY_PORT_TRANSACTION` for transaction mode, so the Supavisor charts
+show data only when your own clients connect through those ports.
+
 ## Known limitations
 
 See [known-limitations.md](known-limitations.md).
