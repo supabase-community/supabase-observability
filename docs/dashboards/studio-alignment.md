@@ -347,6 +347,86 @@ requests, so the first row reads Envoy's metrics instead.
 | Schema Cache Loads | `pgrst_schema_cache_loads_total`, by `status` |
 | JWT Cache Hit Ratio | `pgrst_jwt_cache_hits_total` divided by `pgrst_jwt_cache_requests_total` |
 
+## Storage dashboard
+
+Grafana loads the dashboard from `config/dashboards/storage.json`. It follows
+the Storage page in Studio's Observability section and uses that page's chart
+names. Studio builds that page from the gateway's request logs. This dashboard
+reads the Envoy gateway's own metrics for the `storage` cluster, and Storage's
+own metrics, which Storage
+[pushes to the metrics stack](../metrics/README.md#what-gets-scraped), so it
+works with any Prometheus-compatible metrics backend.
+
+Every chart that counts requests or bytes draws each bar as a rate per second,
+and the legend shows the total for the selected time range. Studio's charts
+draw a count for each interval.
+
+### Storage
+
+The first row has Studio's three charts for the requests that reach Storage,
+and Response Errors, which Studio's Storage page does not show.
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_total{envoy_cluster_name="storage",envoy_response_code=""}` |
+| Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `storage` |
+| Network Traffic | Network Traffic, as ingress and egress | `envoy_cluster_upstream_cx_tx_bytes_total` for ingress and `envoy_cluster_upstream_cx_rx_bytes_total` for egress, for `storage` |
+| Request Caching | Not shown | Studio counts the requests that Supabase's CDN answers from its cache. A self-hosted stack has no CDN in front of Storage, so no request is answered from a cache, and Total Requests counts all of them. |
+| Top routes under Total Requests and Response Speed, and Top Cache Misses | Not shown | Envoy's metrics have no request path. |
+| Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
+
+**Response Errors** reads
+`envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="storage"}` for status
+classes 4 and 5, split into 4xx and 5xx.
+
+`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy also
+writes one series with that name for each response code, and the filter keeps
+only the series that counts every request, so each request is counted once.
+
+The gateway does not check API keys on `/storage/v1` paths and passes every
+request on to Storage, which checks the key itself, so the charts also count
+requests with a missing or wrong key.
+
+The numbers differ from Studio's in these ways.
+
+- **Response Speed** shows the average that Studio shows, plus a 95th
+  percentile. Envoy measures until Storage's response is complete, so an
+  upload or a download of a large file counts the whole transfer.
+- **Network Traffic** counts the bytes on the connection between the gateway
+  and Storage, headers included. Studio's chart shows ingress only, as the sum
+  of the `Content-Length` header of each request, so the numbers here are
+  larger. For egress, which is billed, Studio links to the organization's
+  Usage page. A self-hosted stack has no Usage page, so this panel shows
+  egress too, below the axis.
+
+Storage also counts request and response bytes itself, from the
+`Content-Length` header, in `http_request_size_bytes_total` and
+`http_response_size_bytes_total`. Storage creates a series in those counters
+for each combination of method, operation and status code the first time that
+combination happens, and the bytes in the first push of a new series are not
+counted. Envoy's counters exist from the moment Envoy starts, so **Network
+Traffic** reads those.
+
+### Storage server
+
+The second row has no counterpart on Studio's Storage page. It reads Storage's
+own metrics.
+
+| Panel | Metric |
+|---|---|
+| Response Time by Operation | `http_request_duration_seconds_sum` divided by `http_request_duration_seconds_count`, by `operation` |
+| Database Query Time | `database_query_performance_seconds_sum`, `database_query_performance_seconds_count` and `database_query_performance_seconds_bucket` |
+| Database Connections | `db_connections` and `db_connections_in_use` |
+
+- Storage pushes its metrics every 60 seconds with `job="storage_api"`. Names
+  such as `http_request_duration_seconds` are generic, so every query filters
+  on that job.
+- Storage leaves its health and metrics endpoints out of
+  `http_request_duration_seconds`.
+- **Response Time by Operation** measures the time inside Storage, so it shows
+  which operation is slow when **Response Speed** rises. An operation needs two
+  pushes before its line appears.
+
 ## Known limitations
 
 See [known-limitations.md](known-limitations.md).
