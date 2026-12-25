@@ -6,15 +6,13 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-rules=$(mktemp)
-trap 'rm -f "$rules"' EXIT
-# promtool runs as nobody inside the container, so it needs read access.
-chmod 644 "$rules"
-
-python3 - config/dashboards/*.json > "$rules" <<'PY' || exit 1
+# The rules go to promtool on standard input, not through a mounted file:
+# Docker runtimes that run in a VM (Colima, for example) share only some
+# host folders, and a file outside them reaches the container as an
+# empty directory.
+rules=$(python3 - config/dashboards/*.json << 'PY'
 import json
 import sys
-
 
 def panels(items):
     for panel in items:
@@ -39,6 +37,7 @@ for path in sys.argv[1:]:
             print(f"      - record: dashboard_query_{n}")
             print(f"        expr: {json.dumps(expr)}")
 PY
+) || exit 1
 
-docker run --rm -v "$rules:/rules.yml:ro" --entrypoint promtool \
-  prom/prometheus:v3.5.0 check rules /rules.yml
+printf '%s\n' "$rules" | docker run --rm -i --entrypoint promtool \
+  prom/prometheus:v3.5.0 check rules
