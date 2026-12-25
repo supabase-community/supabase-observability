@@ -71,6 +71,16 @@ receivers:
               labels:
                 service: supabase-imgproxy
 
+        # The self-hosted Functions main worker serves metrics on the Docker network.
+        - job_name: supabase-edge-functions
+          metrics_path: /_internal/metrics
+          scrape_interval: 30s
+          scrape_timeout: 5s
+          static_configs:
+            - targets: ["functions:9000"]
+              labels:
+                service: supabase-edge-functions
+
         # ── API gateway: Envoy is the default since self-hosted v0.8.0, Kong is opt-in ──
         - job_name: supabase-envoy
           metrics_path: /stats/prometheus
