@@ -87,7 +87,9 @@ The data behind the table is different from Studio's.
   errors.
 - **API Gateway** uses the gateway's own totals. These include requests the
   gateway rejects itself, such as a request with a missing or wrong API key.
-  The other rows count only requests that reached that service.
+  The other rows count the requests that the gateway sends on to that
+  service, including the ones it answers with a 503 because it cannot reach
+  the service.
 - **Database** is not in the table. Studio builds its Database row from
   Postgres log events by severity, and this dashboard reads only metrics.
 - The table adds a 95th percentile latency column, which Studio's Overview
@@ -150,18 +152,19 @@ charts draw rates per second and show the totals in the legend.
 
 | Panel | Metric |
 |---|---|
-| Total Requests by service | `envoy_cluster_upstream_rq_total{envoy_response_code=""}` |
+| Total Requests by service | `envoy_cluster_upstream_rq_completed_total` |
 | Response Errors by service | `envoy_cluster_upstream_rq_xx_total` for status classes 4 and 5 |
 | Response Speed by service | `envoy_cluster_upstream_rq_time_sum` divided by `envoy_cluster_upstream_rq_time_count` |
 | Network Traffic by service | `envoy_cluster_upstream_cx_tx_bytes_total` and `envoy_cluster_upstream_cx_rx_bytes_total` |
 
-`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy
-also writes one series with that name for each response code, and the
-filter keeps only the series that counts every request, so each request is
-counted once. The `meta` and `studio` clusters are left out, because Studio
-does not list them as services. Requests to those two clusters, and the
-gateway's own 401 and 403 responses, are counted only in Total Requests and
-Response Errors in the first row.
+**Total Requests by service** reads
+`envoy_cluster_upstream_rq_completed_total`, which counts every request for
+a service that the gateway answered. When the gateway cannot reach a
+service, it answers with a 503, and `envoy_cluster_upstream_rq_total` does
+not count those requests. The `meta` and `studio` clusters are left out,
+because Studio does not list them as services. Requests to those two
+clusters, and the gateway's own 401 and 403 responses, are counted only in
+Total Requests and Response Errors in the first row.
 
 ## Auth dashboard
 
@@ -235,26 +238,30 @@ dashboard's **API Gateway Auth Errors** does not count them.
 
 ### Auth API Gateway
 
-The third row has Studio's four charts for the requests that reach Auth.
+The third row has Studio's four charts for the requests that the gateway sends
+on to Auth.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
-| Total Requests | Total Requests | `envoy_cluster_upstream_rq_total{envoy_cluster_name="auth",envoy_response_code=""}` |
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_completed_total{envoy_cluster_name="auth"}` |
 | Response Errors | Response Errors, split into 4xx and 5xx | `envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="auth"}` for status classes 4 and 5 |
 | Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `auth` |
 | Network Traffic | Network Traffic, as ingress and egress | `envoy_cluster_upstream_cx_tx_bytes_total` for ingress and `envoy_cluster_upstream_cx_rx_bytes_total` for egress, for `auth` |
 | Top routes under Total Requests, Response Errors and Response Speed | Not shown | Envoy's metrics have no request path. |
 | Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
 
-`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy also
-writes one series with that name for each response code, and the filter keeps
-only the series that counts every request, so each request is counted once.
+**Total Requests** reads `envoy_cluster_upstream_rq_completed_total`, which
+counts every request for Auth that the gateway answered. When the gateway
+cannot reach Auth, it answers with a 503, and `envoy_cluster_upstream_rq_total`
+does not count those requests.
 
 The numbers differ from Studio's in these ways.
 
-- **Total Requests** and **Response Errors** count the requests that reach
-  Auth. Studio counts every request to an `/auth` path in the gateway's
-  logs, which also includes the requests that the gateway rejects itself.
+- **Total Requests** and **Response Errors** count the requests that the
+  gateway sends on to Auth, including the ones it answers with a 503 because it
+  cannot reach Auth. Studio counts every request to an `/auth` path in the
+  gateway's logs, which also includes the requests that the gateway rejects
+  itself.
 - **Response Speed** shows the average that Studio shows, plus a 95th
   percentile. Requests the gateway rejects itself never reach Auth, so they
   have no response time to count.
@@ -297,26 +304,30 @@ Timeouts draws timeouts as a rate per second, on its right axis.
 
 ### Data API
 
-The first row has Studio's four charts for the requests that reach PostgREST.
+The first row has Studio's four charts for the requests that the gateway sends
+on to PostgREST.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
-| Total Requests | Total Requests | `envoy_cluster_upstream_rq_total{envoy_cluster_name="rest",envoy_response_code=""}` |
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_completed_total{envoy_cluster_name="rest"}` |
 | Response Errors | Response Errors, split into 4xx and 5xx | `envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="rest"}` for status classes 4 and 5 |
 | Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `rest` |
 | Network Traffic | Network Traffic, as ingress and egress | `envoy_cluster_upstream_cx_tx_bytes_total` for ingress and `envoy_cluster_upstream_cx_rx_bytes_total` for egress, for `rest` |
 | Top routes under Total Requests, Response Errors and Response Speed | Not shown | Envoy's metrics have no request path. |
 | Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
 
-`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy also
-writes one series with that name for each response code, and the filter keeps
-only the series that counts every request, so each request is counted once.
+**Total Requests** reads `envoy_cluster_upstream_rq_completed_total`, which
+counts every request for PostgREST that the gateway answered. When the gateway
+cannot reach PostgREST, it answers with a 503, and
+`envoy_cluster_upstream_rq_total` does not count those requests.
 
 The numbers differ from Studio's in these ways.
 
-- **Total Requests** and **Response Errors** count the requests that reach
-  PostgREST. Studio counts every request to a `/rest` path in the gateway's
-  logs, which also includes the requests that the gateway rejects itself.
+- **Total Requests** and **Response Errors** count the requests that the
+  gateway sends on to PostgREST, including the ones it answers with a 503
+  because it cannot reach PostgREST. Studio counts every request to a `/rest`
+  path in the gateway's logs, which also includes the requests that the gateway
+  rejects itself.
 - **Total Requests** and the other charts include GraphQL requests. The
   gateway sends `/graphql/v1` to PostgREST, so Envoy counts those requests in
   the `rest` cluster. Studio's Data API page counts requests to `/rest`

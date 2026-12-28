@@ -62,7 +62,7 @@ matches Studio and where it differs.
 |---|---|
 | Usage | How many sign-in attempts, sign-ups and password reset requests does Auth receive? Sign In Attempts, Sign Ups and Password Reset Requests, counted from Auth's own metrics. |
 | Monitoring | Which errors does Auth return? Errors by status code at the gateway, and errors by Auth endpoint. |
-| Auth API Gateway | How many requests reach Auth, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Auth. |
+| Auth API Gateway | How many requests does the gateway send on to Auth, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Auth. |
 | Auth server | Can Auth send emails, and how long do its calls to Postgres take? Email attempts and failures, email rate limit hits and the time Auth's database calls take. Studio's Auth page has no charts for these. |
 
 ## Open the Data API dashboard
@@ -76,7 +76,7 @@ matches Studio and where it differs.
 
 | Row | What it answers |
 |---|---|
-| Data API | How many requests reach PostgREST, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for PostgREST. |
+| Data API | How many requests does the gateway send on to PostgREST, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for PostgREST. |
 | PostgREST | Is PostgREST running out of database connections, or failing to read the schema? Pool connections, requests waiting for a connection and timeouts, schema cache loads and the JWT cache hit ratio. Studio's Data API page has no charts for these. |
 
 ## When a panel turns red
