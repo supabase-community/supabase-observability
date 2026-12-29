@@ -573,9 +573,6 @@ Postgres is quiet by default (`log_min_messages=fatal`), so query errors
 produce no line until the level is raised. See
 [levels.md](levels.md).
 
-The severity regex has a known accuracy limit on lines whose query text
-contains a word like `ERROR`. See [known-limitations.md](known-limitations.md).
-
 An error's `DETAIL`, `HINT`, `CONTEXT` and `STATEMENT` lines, and the
 continued lines of a statement that spans several lines, are joined to the
 entry they belong to. `event_message` can therefore hold several lines, and
