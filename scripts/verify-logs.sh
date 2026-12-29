@@ -161,9 +161,9 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "${GW}/rest/v1/")" =
 fi
 
 echo "Generating test traffic..."
-ANON_KEY="$(grep '^ANON_KEY=' "${SUPABASE_DIR}/.env" | cut -d= -f2)"
-POOLER_TENANT_ID="$(grep '^POOLER_TENANT_ID=' "${SUPABASE_DIR}/.env" | cut -d= -f2)"
-POSTGRES_PASSWORD="$(grep '^POSTGRES_PASSWORD=' "${SUPABASE_DIR}/.env" | cut -d= -f2)"
+ANON_KEY="$(grep '^ANON_KEY=' "${SUPABASE_DIR}/.env" | tail -1 | cut -d= -f2-)"
+POOLER_TENANT_ID="$(grep '^POOLER_TENANT_ID=' "${SUPABASE_DIR}/.env" | tail -1 | cut -d= -f2-)"
+POSTGRES_PASSWORD="$(grep '^POSTGRES_PASSWORD=' "${SUPABASE_DIR}/.env" | tail -1 | cut -d= -f2-)"
 curl -s "${GW}/auth/v1/token?grant_type=password" \
   -H "apikey: ${ANON_KEY}" \
   -H "Content-Type: application/json" \
