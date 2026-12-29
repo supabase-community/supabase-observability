@@ -1,0 +1,51 @@
+# Extra queries that postgres-exporter runs on every scrape, for the alert
+# rules in config/alerts/rules/. Each top-level key is the first part of a
+# metric name and each column is the rest, so the column `client` under
+# `supabase_connections` becomes the metric supabase_connections_client.
+
+# The same numbers as pg_stat_activity_count and pg_settings_max_connections.
+# postgres-exporter opens a new connection for its built-in metrics, so those
+# two disappear when no connection is free. These queries use the connection
+# the exporter already holds, so they keep reporting while Postgres is full.
+supabase_connections:
+  query: |
+    SELECT
+      count(*) FILTER (WHERE backend_type = 'client backend') AS client,
+      current_setting('max_connections')::int AS max
+    FROM pg_stat_activity
+  metrics:
+    - client:
+        usage: "GAUGE"
+        description: "Client connections open on the Postgres server"
+    - max:
+        usage: "GAUGE"
+        description: "The max_connections setting"
+
+# Sessions in the `postgres` database. Only client backends count: Realtime
+# keeps a replication connection open that stays active for as long as it runs.
+# GREATEST turns the empty result of a database without such sessions into 0.
+# pg_blocking_pids() briefly locks Postgres' lock table, so it runs only for
+# sessions that are waiting for a lock.
+supabase_sessions:
+  query: |
+    SELECT
+      GREATEST(EXTRACT(EPOCH FROM max(now() - query_start) FILTER (WHERE state = 'active')), 0) AS longest_active_query_seconds,
+      GREATEST(EXTRACT(EPOCH FROM max(now() - xact_start) FILTER (WHERE state LIKE 'idle in transaction%')), 0) AS longest_idle_in_transaction_seconds,
+      (SELECT count(DISTINCT blocker)
+       FROM pg_stat_activity AS waiting, unnest(pg_blocking_pids(waiting.pid)) AS blocker
+       WHERE waiting.datname = current_database()
+         AND waiting.wait_event_type = 'Lock') AS blocking
+    FROM pg_stat_activity
+    WHERE datname = current_database()
+      AND backend_type = 'client backend'
+      AND pid <> pg_backend_pid()
+  metrics:
+    - longest_active_query_seconds:
+        usage: "GAUGE"
+        description: "Running time of the longest active query"
+    - longest_idle_in_transaction_seconds:
+        usage: "GAUGE"
+        description: "Age of the oldest transaction whose session is idle"
+    - blocking:
+        usage: "GAUGE"
+        description: "Sessions that another session is waiting for"

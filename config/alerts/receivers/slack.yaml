@@ -1,0 +1,22 @@
+# ALERTS_RECEIVER=slack: sends each alert to a Slack channel through the
+# incoming webhook in ALERTS_WEBHOOK_URL.
+route:
+  receiver: slack
+  group_by: [alertname]
+  # Alertmanager sends the first alert of a group at once, because vmalert
+  # dates an alert back by at least 30 seconds, as long as group_wait. When
+  # two services stop together, the message about the second one follows after
+  # this interval. The default is five minutes.
+  group_interval: 1m
+
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url_file: /run/secrets/alerts_webhook_url
+        send_resolved: false
+        title: "{{ .CommonLabels.alertname }}"
+        text: |-
+          {{ range .Alerts }}*{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          <{{ .Annotations.runbook_url }}|What to check>
+          {{ end }}

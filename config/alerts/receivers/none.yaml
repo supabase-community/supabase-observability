@@ -1,0 +1,8 @@
+# ALERTS_RECEIVER=none: Alertmanager lists the alerts at
+# http://127.0.0.1:9093 and sends no notifications.
+route:
+  receiver: none
+  group_by: [alertname]
+
+receivers:
+  - name: none

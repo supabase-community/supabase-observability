@@ -2,7 +2,7 @@
 
 Community-maintained observability for self-hosted
 [Supabase](https://github.com/supabase/supabase). Logs and metrics
-collected into open-source backends, with Grafana dashboards. Traces are
+collected into open-source backends, with Grafana dashboards and alerts. Traces are
 planned - see [Status](#status) for what ships today.
 
 For anything about Supabase itself, see the
@@ -23,7 +23,7 @@ open-source components you run yourself.
 | [Metrics](docs/metrics/README.md) | Available | OpenTelemetry Collector into VictoriaMetrics |
 | Traces | Planned | OpenTelemetry Collector, OTLP |
 | [Dashboards](docs/dashboards/README.md) | Available | Grafana |
-| Alerting | Planned | vmalert, Alertmanager |
+| [Alerts](docs/alerts/README.md) | Available | vmalert, Alertmanager |
 | Kubernetes | Planned | Helm chart |
 
 Start here: [docs/README.md](docs/README.md)
@@ -50,17 +50,21 @@ your machine
       ├── docker-compose.o11y-metrics.yml
       │     └── scrapes those endpoints
       │
-      └── docker-compose.o11y-dashboards.yml
-            └── Grafana, reading both stores
+      ├── docker-compose.o11y-dashboards.yml
+      │     └── Grafana, reading both stores
+      │
+      └── docker-compose.o11y-alerts.yml
+            └── vmalert and Alertmanager, reading the metrics store
 ```
 
 `supabase/docker/` is your existing Supabase deployment.
 `supabase-observability/` is this project.
 
-Logs, metrics, and dashboards are each a separate Compose file inside
-this repo, and each runs as its own Compose project
-(`supabase-observability-logs`, `supabase-observability-metrics`, and
-`supabase-observability-dashboards`), so you run only the ones you want.
+Logs, metrics, dashboards, and alerts are each a separate Compose file
+inside this repo, and each runs as its own Compose project
+(`supabase-observability-logs`, `supabase-observability-metrics`,
+`supabase-observability-dashboards`, and `supabase-observability-alerts`), so
+you run only the ones you want.
 Each Compose file reads its settings from the matching folder under
 `config/`. Traces will add its own file when it lands, and you'll bring it
 up the same way, alongside whichever ones you already have running.
@@ -78,8 +82,8 @@ itself. See [docs/metrics/README.md](docs/metrics/README.md#enable-metrics-on-su
 Each signal's store is chosen with one environment variable naming a
 folder under `config/<signal>/backends/`, separate from the collection
 logic itself. That folder holds everything the store needs: its
-container, where the collector sends data, how Grafana connects to it, and
-the store's own config.
+container, where the collector sends data, how Grafana and vmalert connect to
+it, and the store's own config.
 For logs, that's `BACKEND_LOGS` (`victorialogs` or `loki`) - see
 [docs/logs/README.md](docs/logs/README.md#configure). For metrics, it's
 `BACKEND_METRICS` (`victoriametrics`) - see

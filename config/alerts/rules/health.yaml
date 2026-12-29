@@ -1,0 +1,18 @@
+# Health checks from Supabase's detection checks:
+# https://supabase.com/docs/guides/observability/detecting#health
+# The thresholds are starting points. docs/alerts/README.md explains how to
+# change them.
+groups:
+  - name: health
+    interval: 1m
+    rules:
+
+      - alert: ConnectionPressure
+        expr: 100 * supabase_connections_client / supabase_connections_max >= 80
+        keep_firing_for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Postgres is running out of connections"
+          description: "Client connections use {{ $value | printf \"%.0f\" }}% of max_connections."
+          runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#connectionpressure"

@@ -1,0 +1,84 @@
+# Tests for config/alerts/rules/performance.yaml. Run with
+# scripts/check-alerts.sh.
+rule_files:
+  - ../rules/performance.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: LongRunningQuery and IdleInTransaction fire after 30 seconds
+    input_series:
+      - series: 'supabase_sessions_longest_active_query_seconds{job="supabase-postgres"}'
+        values: '30x4 90 0x30'
+      - series: 'supabase_sessions_longest_idle_in_transaction_seconds{job="supabase-postgres"}'
+        values: '30x4 3700 0x30'
+    alert_rule_test:
+      - eval_time: 4m
+        groupname: performance
+        alertname: LongRunningQuery
+        exp_alerts: []
+      - eval_time: 5m
+        groupname: performance
+        alertname: LongRunningQuery
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: supabase-postgres
+            exp_annotations: &query
+              summary: "A Postgres query has been running for more than 30 seconds"
+              description: "The longest active query has been running for 1m 30s."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#longrunningquery"
+      # The query ended at 6m. The alert stays open for ten more minutes.
+      - eval_time: 14m
+        groupname: performance
+        alertname: LongRunningQuery
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: supabase-postgres
+            exp_annotations: *query
+      - eval_time: 20m
+        groupname: performance
+        alertname: LongRunningQuery
+        exp_alerts: []
+      - eval_time: 4m
+        groupname: performance
+        alertname: IdleInTransaction
+        exp_alerts: []
+      - eval_time: 5m
+        groupname: performance
+        alertname: IdleInTransaction
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: supabase-postgres
+            exp_annotations:
+              summary: "A Postgres session is idle in an open transaction"
+              description: "The oldest transaction of an idle session has been open for 1h 1m 40s."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#idleintransaction"
+
+  - name: BlockingSessions fires after two readings in a row
+    input_series:
+      # One reading with a blocker at 3m, then blockers from 10m on.
+      - series: 'supabase_sessions_blocking{job="supabase-postgres"}'
+        values: '0 0 0 1 0x5 2x5'
+    alert_rule_test:
+      - eval_time: 3m
+        groupname: performance
+        alertname: BlockingSessions
+        exp_alerts: []
+      - eval_time: 4m
+        groupname: performance
+        alertname: BlockingSessions
+        exp_alerts: []
+      - eval_time: 12m
+        groupname: performance
+        alertname: BlockingSessions
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: supabase-postgres
+            exp_annotations:
+              summary: "Postgres sessions are blocking other sessions"
+              description: "Sessions that hold a lock another session is waiting for: 2."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#blockingsessions"

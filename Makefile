@@ -8,13 +8,14 @@ MAKEFLAGS += --warn-undefined-variables --no-builtin-rules
 COMPOSE_LOGS := docker compose -f docker-compose.o11y-logs.yml
 COMPOSE_METRICS := docker compose -f docker-compose.o11y-metrics.yml
 COMPOSE_DASHBOARDS := docker compose -f docker-compose.o11y-dashboards.yml
+COMPOSE_ALERTS := docker compose -f docker-compose.o11y-alerts.yml
 
 # Shared network, declared external by every Compose file in this repo.
-# Logs and metrics are separate Compose projects, so Grafana can only
-# reach both stores through a network they all join.
+# Logs and metrics are separate Compose projects, so Grafana and vmalert
+# can only reach the stores through a network they all join.
 SHARED_NETWORK := supabase-observability
 
-.PHONY: help up-logs down-logs verify-logs restart-vector up-metrics down-metrics generate-metrics-secrets up-dashboards down-dashboards network
+.PHONY: help up-logs down-logs verify-logs restart-vector up-metrics down-metrics generate-metrics-secrets up-dashboards down-dashboards up-alerts down-alerts network
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) \
@@ -48,6 +49,12 @@ up-dashboards: network ## Start Grafana (http://127.0.0.1:3000)
 
 down-dashboards: ## Stop Grafana
 	$(COMPOSE_DASHBOARDS) down
+
+up-alerts: network ## Start alerting (receiver set by ALERTS_RECEIVER in .env)
+	$(COMPOSE_ALERTS) up -d
+
+down-alerts: ## Stop alerting
+	$(COMPOSE_ALERTS) down
 
 network: ## Create the shared Docker network if it isn't there yet
 	@docker network inspect $(SHARED_NETWORK) >/dev/null 2>&1 \

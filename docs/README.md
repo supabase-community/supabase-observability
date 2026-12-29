@@ -17,8 +17,9 @@ docker ps -a --filter name=supabase-observability --format 'table {{.Names}}\t{{
 ```
 
 If nothing is listed, or the project column shows
-`supabase-observability-logs`, `supabase-observability-metrics`, or
-`supabase-observability-dashboards`, there is nothing to do. Continue with
+`supabase-observability-logs`, `supabase-observability-metrics`,
+`supabase-observability-dashboards`, or `supabase-observability-alerts`, there
+is nothing to do. Continue with
 [Setup](#setup).
 
 If it shows `supabase-observability`, you started the stack under the old name.
@@ -74,13 +75,14 @@ make up-metrics   # if you run metrics
 
 This stack binds ports on localhost only: `9428` for VictoriaLogs or `3100`
 for Loki, depending on which log backend you choose, `8428` for
-VictoriaMetrics, and `3000` for Grafana. None should conflict with anything
+VictoriaMetrics, `3000` for Grafana, `8880` for vmalert, and `9093` for
+Alertmanager. None should conflict with anything
 Supabase itself uses. If something on your machine already uses `3000`, set
 `GRAFANA_PORT` in `.env`.
 
-Logs, metrics, and Grafana are separate Compose projects
-(`supabase-observability-logs`, `supabase-observability-metrics`, and
-`supabase-observability-dashboards`). If
+Logs, metrics, Grafana, and alerts are separate Compose projects
+(`supabase-observability-logs`, `supabase-observability-metrics`,
+`supabase-observability-dashboards`, and `supabase-observability-alerts`). If
 `COMPOSE_PROJECT_NAME` is set in your shell, Compose uses it instead of the
 `name:` in these files, and all of them end up in one project - see
 [Compose's project name precedence](https://docs.docker.com/compose/how-tos/project-name/).
@@ -242,12 +244,32 @@ Worth knowing:
 - To start Grafana over, including its login, run
   `docker compose -f docker-compose.o11y-dashboards.yml down -v`.
 
+## Start alerts
+
+The alerts read metrics, so start [metrics](#start-metrics) first. Then choose
+where messages go, in `.env`. For Slack, for example:
+
+```bash
+ALERTS_RECEIVER=slack
+ALERTS_WEBHOOK_URL=<your Slack incoming webhook>
+```
+
+```bash
+make up-alerts
+```
+
+With the default, `ALERTS_RECEIVER=none`, no messages are sent, and
+`http://127.0.0.1:9093` lists the alerts. See
+[alerts/README.md](alerts/README.md) for the other receivers, how to send a
+test alert, and what each alert means.
+
 ## Stopping
 
 ```bash
 make down-logs
 make down-metrics
 make down-dashboards
+make down-alerts
 ```
 
 Each stops its Compose project and keeps what's already stored. To also delete
@@ -256,7 +278,8 @@ Supabase's metrics endpoints back off, see
 [logs/README.md](logs/README.md#stopping-and-removing) and
 [metrics/README.md](metrics/README.md#stopping-and-removing). Grafana keeps its
 login and plugin in the `grafana_data` volume; to reset it, see
-[Start Grafana](#start-grafana).
+[Start Grafana](#start-grafana). Alertmanager keeps its silences in the
+`alertmanager_data` volume, see [alerts/README.md](alerts/README.md#stop-alerts).
 
 ## Confirming nothing upstream was touched
 
@@ -326,4 +349,6 @@ plugin installed:
 | [dashboards/README.md](dashboards/README.md) | You opened a dashboard, or an Overview panel turned red |
 | [dashboards/studio-alignment.md](dashboards/studio-alignment.md) | You want to compare the dashboards with Supabase Studio |
 | [dashboards/known-limitations.md](dashboards/known-limitations.md) | You want to know which Studio charts the dashboards leave out, or which numbers they work out differently from Studio's |
+| [alerts/README.md](alerts/README.md) | You want to be told when something breaks, or you received an alert |
+| [alerts/known-limitations.md](alerts/known-limitations.md) | You want to know which problems no alert reports, or how the alerts differ from Supabase's detection checks |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | You're opening a PR |

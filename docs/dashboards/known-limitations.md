@@ -17,7 +17,7 @@ make, that the dashboards cannot show.
 | Slow queries | A slow queries panel needs `pg_stat_statements` queries in postgres-exporter. Studio's **Query Performance** page, under Observability, lists slow queries on self-hosted Supabase as well. |
 | Database in the **Service health** table | Studio builds this row from Postgres log events by severity, and the Overview reads only metrics. |
 | 401 and 403 failures | The gateway's own totals group responses only by class, so 401 and 403 cannot be told apart from 404. |
-| Sessions that block other sessions | postgres-exporter has no metric for blocking sessions. Studio's **Database Connections** page, under Observability, shows them live on self-hosted Supabase as well. |
+| Sessions that block other sessions | The Overview has no panel for them. The [`BlockingSessions`](../alerts/README.md#blockingsessions) alert reports them, and Studio's **Database Connections** page, under Observability, shows them live on self-hosted Supabase as well. |
 | Storage in **Targets down** | Storage pushes its metrics instead of being scraped, so it has no `up` series. |
 | Auth Activity (Auth dashboard) | Studio counts distinct users from Auth's logs, and Auth's metrics have no user. |
 | Sign-in types (Auth dashboard) | The sign-in type is the request's `grant_type` parameter, which neither Auth's metrics nor Envoy's metrics record, so **Sign In Attempts** cannot split password, PKCE, refresh token and ID token sign-ins the way Studio does. |

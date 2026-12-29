@@ -34,6 +34,10 @@ services:
     # directly, not through the pooler, so pool statistics aren't skewed.
     env_file:
       - .metrics-secrets.env
+    # Extra queries for the alert rules in config/alerts/rules/.
+    command: ["--extend.query-path=/etc/postgres_exporter/queries.yaml"]
+    volumes:
+      - ./config/metrics/postgres-exporter-queries.yaml:/etc/postgres_exporter/queries.yaml:ro
     networks:
       - default
       - supabase_default

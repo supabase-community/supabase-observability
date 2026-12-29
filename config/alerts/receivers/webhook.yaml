@@ -1,0 +1,17 @@
+# ALERTS_RECEIVER=webhook: sends each alert as JSON in a POST request to
+# ALERTS_WEBHOOK_URL. The format is described at
+# https://prometheus.io/docs/alerting/latest/configuration/#webhook_config
+route:
+  receiver: webhook
+  group_by: [alertname]
+  # Alertmanager sends the first alert of a group at once, because vmalert
+  # dates an alert back by at least 30 seconds, as long as group_wait. When
+  # two services stop together, the message about the second one follows after
+  # this interval. The default is five minutes.
+  group_interval: 1m
+
+receivers:
+  - name: webhook
+    webhook_configs:
+      - url_file: /run/secrets/alerts_webhook_url
+        send_resolved: false
