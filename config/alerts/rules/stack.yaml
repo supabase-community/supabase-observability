@@ -9,6 +9,10 @@ groups:
       # `absent(up{...})`: the collector itself sends nothing.
       # `absent(supabase_connections_client{...})`: postgres-exporter answers,
       # but it cannot query Postgres.
+      # `absent({job="storage_api",...})`: Storage pushes its metrics, so it has
+      # no `up`, and any Storage metric counts. vmalert saves this alert as
+      # ALERTS and ALERTS_FOR_STATE with the same job label. Without the
+      # `__name__` part, the alert would find itself and close.
       - alert: MetricsMissing
         expr: |
           up == 0
@@ -20,6 +24,7 @@ groups:
           or absent(up{job="supabase-rest"})
           or absent(up{job="supabase-supavisor"})
           or absent(supabase_connections_client{job="supabase-postgres"})
+          or absent({job="storage_api",__name__!~"ALERTS.*"})
         for: 5m
         labels:
           severity: warning

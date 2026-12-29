@@ -155,12 +155,17 @@ Studio's **Database Connections** page, under Observability, shows the same.
 ### MetricsMissing
 
 A rule finds nothing when its metrics are missing, which looks the same as a
-healthy system. This alert tells the two apart. It names the scrape job whose
-metrics are missing.
+healthy system. This alert tells the two apart. It names the job whose metrics
+are missing. The job `storage_api` is Storage, which pushes its metrics instead
+of being scraped. For Storage, the alert fires about ten minutes after the last
+push, because a query still finds a pushed metric for five minutes.
 
 **What to check:** For `supabase-postgres`, check first that Postgres runs and
 accepts connections with `docker ps` and `docker logs supabase-db`. If you have
-just updated this repo, run `make up-metrics`. For every other job, follow
+just updated this repo, run `make up-metrics`. For `storage_api`, check that
+Storage runs with `docker ps` and `docker logs supabase-storage`, and that the
+container has the metrics settings, with the `docker inspect supabase-storage`
+command in the troubleshooting section linked below. For every other job, follow
 [Troubleshooting: a metrics job shows 0 or is missing](../metrics/README.md#troubleshooting-a-metrics-job-shows-0-or-is-missing).
 
 ## Who runs which detection check
