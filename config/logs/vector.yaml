@@ -349,7 +349,7 @@ transforms:
       # output; the five levels only exist as log_min_messages thresholds.
       # DEBUG is added here, so debug lines aren't stored as LOG via the
       # "info" default below.
-      parsed, err = parse_regex(.event_message, r'.*(?P<level>INFO|NOTICE|WARNING|ERROR|LOG|FATAL|PANIC?|DEBUG):.*', numeric_groups: true)
+      parsed, err = parse_regex(.event_message, r'\b(?P<level>INFO|NOTICE|WARNING|ERROR|LOG|FATAL|PANIC|DEBUG):  ', numeric_groups: true)
 
       if err != null || parsed == null {
         .metadata.parsed.error_severity = "info"
