@@ -267,12 +267,11 @@ scripts/set-log-levels.sh apply
 Query:
 
 ```
-appname:"supabase-storage" AND metadata.error:* AND _time:5m
+appname:"supabase-storage" AND metadata.error.raw:* AND _time:5m
 ```
 
-Look at the `metadata.error` object. The exact key for the error identifier
-varies (`code` or `errorCode`, depending on where in storage-api the error
-originates), but the object carries enough context either way.
+`metadata.error.errorCode` names the error, and `metadata.error.message`
+describes it.
 
 | Value | Means |
 | --- | --- |
