@@ -470,16 +470,14 @@ Storage names its response status `metadata.res.statusCode`. The gateway
 uses `metadata.response.status_code` for the same idea, so a query written
 for one will not match the other.
 
-Failures add `metadata.error`, which is the object worth reading when an
-upload fails:
+Failures add `metadata.error.*` fields, such as `metadata.error.errorCode`
+and `metadata.error.message`. To find them:
 
 ```
-appname:"supabase-storage" AND metadata.error:* AND _time:15m
+appname:"supabase-storage" AND metadata.error.raw:* AND _time:15m
 ```
 
-The key holding the error identifier inside that object is `code` on some
-paths and `errorCode` on others, depending on where in storage-api it
-originated. Read the object whole rather than filtering on one key. See
+`metadata.error.errorCode` names the error, for example `NoSuchBucket`. See
 [troubleshooting.md](troubleshooting.md#file-upload-fails-with-a-vague-error).
 
 `metadata.tenantId` falls back to `default` on lines that carry no tenant,
