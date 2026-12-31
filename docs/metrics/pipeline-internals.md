@@ -297,6 +297,32 @@ which also takes `pg_stat_activity` down with it. Fixed in
 `PG_EXPORTER_DISABLE_SETTINGS_METRICS` was removed in the same release, so
 it isn't a workaround on newer versions.
 
+### Queries of its own
+
+`config/metrics/postgres-exporter-queries.yaml` adds five metrics that the
+[alerts](../alerts/README.md) read:
+
+| Metric | Value |
+| --- | --- |
+| `supabase_connections_client` | Client connections open on the server |
+| `supabase_connections_max` | The `max_connections` setting |
+| `supabase_sessions_longest_active_query_seconds` | Running time of the longest active query |
+| `supabase_sessions_longest_idle_in_transaction_seconds` | Age of the oldest transaction whose session is idle |
+| `supabase_sessions_blocking` | Sessions that another session is waiting for |
+
+The first two repeat what `pg_stat_activity_count` and
+`pg_settings_max_connections` report, because those two are missing exactly
+when Postgres is full:
+
+```
+max_connections reached
+├── built-in metrics      new connection for each scrape ──► refused, no pg_stat_activity_count
+└── queries file          connection opened at startup ────► still reports 27 of 30
+```
+
+Measured on Postgres 16 with `max_connections=30`, of which 3 are reserved for
+superusers.
+
 ## `resource_detection` is left out
 
 The collector's `resource_detection` processor with the Docker detector

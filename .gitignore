@@ -12,3 +12,6 @@ tmp/
 
 jwt
 .metrics-secrets.env
+
+# your own Alertmanager file, which can hold passwords
+config/alerts/receivers/custom.yaml

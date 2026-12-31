@@ -1,0 +1,37 @@
+# Tests for config/alerts/rules/health.yaml. Run with scripts/check-alerts.sh.
+rule_files:
+  - ../rules/health.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: ConnectionPressure fires at 80% and stays open for ten minutes
+    input_series:
+      - series: 'supabase_connections_client{job="supabase-postgres"}'
+        values: '79x9 80x4 20x30'
+      - series: 'supabase_connections_max{job="supabase-postgres"}'
+        values: '100x50'
+    alert_rule_test:
+      - eval_time: 9m
+        groupname: health
+        alertname: ConnectionPressure
+        exp_alerts: []
+      - eval_time: 10m
+        groupname: health
+        alertname: ConnectionPressure
+        exp_alerts: &pressure
+          - exp_labels:
+              severity: warning
+              job: supabase-postgres
+            exp_annotations:
+              summary: "Postgres is running out of connections"
+              description: "Client connections use 80% of max_connections."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#connectionpressure"
+      - eval_time: 20m
+        groupname: health
+        alertname: ConnectionPressure
+        exp_alerts: *pressure
+      - eval_time: 30m
+        groupname: health
+        alertname: ConnectionPressure
+        exp_alerts: []

@@ -360,11 +360,12 @@ If a value is missing, the container predates the registration, or
 
 **Changed a file in this repo and nothing happened?** The collector reads
 `config/metrics/otel-collector.yaml` and the backend's
-`otel-collector-exporter.yaml` at startup, and `up -d` doesn't recreate a
-container whose only change is a mounted file's contents:
+`otel-collector-exporter.yaml` at startup, and `postgres-exporter` does the
+same with `config/metrics/postgres-exporter-queries.yaml`. `up -d` doesn't
+recreate a container whose only change is a mounted file's contents:
 
 ```bash
-docker compose -f docker-compose.o11y-metrics.yml up -d --force-recreate otel-collector
+docker compose -f docker-compose.o11y-metrics.yml up -d --force-recreate otel-collector postgres-exporter
 ```
 
 A change to `overrides/metrics.yml` or `overrides/metrics-envoy.yml`
@@ -409,14 +410,17 @@ under `config/metrics/backends/`, and `BACKEND_METRICS` names the folder:
 config/metrics/backends/victoriametrics/
 ├── compose.yml                    the store container, run as metrics-store
 ├── otel-collector-exporter.yaml   where the collector sends metrics
-└── grafana-datasource.yaml        how Grafana reads the store
+├── grafana-datasource.yaml        how Grafana reads the store
+└── vmalert.env                    how vmalert reads the store and saves alert state
 ```
 
 To add one, copy the folder and rename it. In the new `compose.yml`, keep
 the service name `metrics-store` and set the network alias to the folder
 name - the exporter's endpoint uses it as the host. Give it the same alias on
-the `supabase-observability` network too, which is how Grafana reaches it,
-and point the url in `grafana-datasource.yaml` at that alias. Declare the
+the `supabase-observability` network too, which is how Grafana and vmalert
+reach it, and point the url in `grafana-datasource.yaml` and the three
+addresses in `vmalert.env` at that alias. vmalert saves its results with
+Prometheus remote write, so the store has to accept that protocol. Declare the
 store's data volume in `docker-compose.o11y-metrics.yml` too: Compose doesn't
 carry volume declarations over from the backend's file. Then set `BACKEND_METRICS`
 and run `make up-metrics`, which replaces the running store.
@@ -451,6 +455,12 @@ as a datasource named `VictoriaMetrics` (type Prometheus, uid `prometheus`),
 with a 60s interval to match the collector's default scrape interval. Query it
 from Explore. The Overview dashboard reads from this datasource; see
 [../dashboards/README.md](../dashboards/README.md).
+
+## Alerts
+
+`make up-alerts` starts vmalert, which checks the stored metrics every minute
+and reports problems such as full connections or missing metrics. See
+[../alerts/README.md](../alerts/README.md).
 
 ## Querying (VictoriaMetrics)
 

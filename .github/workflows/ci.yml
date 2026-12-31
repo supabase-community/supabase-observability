@@ -47,6 +47,14 @@ jobs:
           done
       - name: Dashboard queries
         run: scripts/check-dashboards.sh
+      - name: Compose config, each alert receiver
+        run: |
+          for f in config/alerts/receivers/*.yaml; do
+            ALERTS_RECEIVER=$(basename "$f" .yaml) \
+              docker compose -f docker-compose.o11y-alerts.yml config -q
+          done
+      - name: Alert rules, rule tests and Alertmanager files
+        run: scripts/check-alerts.sh
       - name: Grafana datasources and dashboards, each log backend
         run: |
           make network

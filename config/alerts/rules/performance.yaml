@@ -1,0 +1,45 @@
+# Long-running sessions and blockers from Supabase's detection checks:
+# https://supabase.com/docs/guides/observability/detecting#performance
+# The thresholds are starting points. docs/alerts/README.md explains how to
+# change them. The metrics come from
+# config/metrics/postgres-exporter-queries.yaml.
+#
+# `keep_firing_for` keeps an alert open for ten more minutes, so several long
+# queries in a row send one notification instead of one each.
+groups:
+  - name: performance
+    interval: 1m
+    rules:
+
+      - alert: LongRunningQuery
+        expr: supabase_sessions_longest_active_query_seconds > 30
+        keep_firing_for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A Postgres query has been running for more than 30 seconds"
+          description: "The longest active query has been running for {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#longrunningquery"
+
+      - alert: IdleInTransaction
+        expr: supabase_sessions_longest_idle_in_transaction_seconds > 30
+        keep_firing_for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A Postgres session is idle in an open transaction"
+          description: "The oldest transaction of an idle session has been open for {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#idleintransaction"
+
+      # Most lock waits last milliseconds. `for: 1m` asks for a blocking
+      # session in two readings in a row, one minute apart.
+      - alert: BlockingSessions
+        expr: supabase_sessions_blocking > 0
+        for: 1m
+        keep_firing_for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Postgres sessions are blocking other sessions"
+          description: "Sessions that hold a lock another session is waiting for: {{ $value }}."
+          runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#blockingsessions"

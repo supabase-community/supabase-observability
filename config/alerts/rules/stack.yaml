@@ -1,0 +1,34 @@
+# An alert rule finds nothing when its metrics are missing, which looks the
+# same as a healthy system. This alert reports the missing metrics.
+groups:
+  - name: stack
+    interval: 1m
+    rules:
+
+      # `up == 0`: the collector cannot scrape the service.
+      # `absent(up{...})`: the collector itself sends nothing.
+      # `absent(supabase_connections_client{...})`: postgres-exporter answers,
+      # but it cannot query Postgres.
+      # `absent({job="storage_api",...})`: Storage pushes its metrics, so it has
+      # no `up`, and any Storage metric counts. vmalert saves this alert as
+      # ALERTS and ALERTS_FOR_STATE with the same job label. Without the
+      # `__name__` part, the alert would find itself and close.
+      - alert: MetricsMissing
+        expr: |
+          up == 0
+          or absent(up{job="supabase-auth"})
+          or absent(up{job="supabase-envoy"})
+          or absent(up{job="supabase-imgproxy"})
+          or absent(up{job="supabase-postgres"})
+          or absent(up{job="supabase-realtime"})
+          or absent(up{job="supabase-rest"})
+          or absent(up{job="supabase-supavisor"})
+          or absent(supabase_connections_client{job="supabase-postgres"})
+          or absent({job="storage_api",__name__!~"ALERTS.*"})
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No metrics from {{ $labels.job }}"
+          description: "Metrics from {{ $labels.job }} have been missing for five minutes. The service may be down, and alerts that read its metrics cannot fire."
+          runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#metricsmissing"

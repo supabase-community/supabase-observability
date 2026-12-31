@@ -32,12 +32,17 @@ docker run --rm \
   otel/opentelemetry-collector-contrib:0.153.0 \
   validate --config=/etc/otel/base.yaml --config=/etc/otel/backend.yaml
 scripts/check-dashboards.sh
+scripts/check-alerts.sh
 make verify-logs
 ```
 
 `touch jwt` keeps Docker from creating a directory at that path when the
 file does not exist yet. CI runs the same validate command on every
 metrics backend.
+
+`scripts/check-alerts.sh` tests the alert rules. If
+you change a rule in `config/alerts/rules/`, change its test in
+`config/alerts/tests/` as well.
 
 Group commits by feature, not by file.
 

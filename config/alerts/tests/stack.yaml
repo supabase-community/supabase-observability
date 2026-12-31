@@ -1,0 +1,138 @@
+# Tests for config/alerts/rules/stack.yaml. Run with scripts/check-alerts.sh.
+rule_files:
+  - ../rules/stack.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: MetricsMissing names the service, whether its scrape fails or its metrics are gone
+    input_series:
+      - series: 'up{job="supabase-auth"}'
+        values: '1x20'
+      - series: 'up{job="supabase-envoy"}'
+        values: '1x20'
+      - series: 'up{job="supabase-imgproxy"}'
+        values: '1x20'
+      - series: 'up{job="supabase-postgres"}'
+        values: '1x20'
+      - series: 'up{job="supabase-realtime"}'
+        values: '1x20'
+      # The scrape of rest fails from 5m on.
+      - series: 'up{job="supabase-rest"}'
+        values: '1x4 0x15'
+      - series: 'http_request_duration_seconds_count{job="storage_api"}'
+        values: '0+1x20'
+      # No sample at all for supabase-supavisor, and no session metrics from a
+      # postgres-exporter that answers.
+    alert_rule_test:
+      - eval_time: 4m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: []
+      - eval_time: 12m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: supabase-rest
+            exp_annotations:
+              summary: "No metrics from supabase-rest"
+              description: "Metrics from supabase-rest have been missing for five minutes. The service may be down, and alerts that read its metrics cannot fire."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#metricsmissing"
+          - exp_labels:
+              severity: warning
+              job: supabase-supavisor
+            exp_annotations:
+              summary: "No metrics from supabase-supavisor"
+              description: "Metrics from supabase-supavisor have been missing for five minutes. The service may be down, and alerts that read its metrics cannot fire."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#metricsmissing"
+          - exp_labels:
+              severity: warning
+              job: supabase-postgres
+            exp_annotations:
+              summary: "No metrics from supabase-postgres"
+              description: "Metrics from supabase-postgres have been missing for five minutes. The service may be down, and alerts that read its metrics cannot fire."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#metricsmissing"
+
+  - name: MetricsMissing stays quiet when everything reports, and during a four-minute restart
+    input_series:
+      - series: 'up{job="supabase-auth"}'
+        values: '1x5 0x3 1x20'
+      - series: 'up{job="supabase-envoy"}'
+        values: '1x30'
+      - series: 'up{job="supabase-imgproxy"}'
+        values: '1x30'
+      - series: 'up{job="supabase-postgres"}'
+        values: '1x30'
+      - series: 'up{job="supabase-realtime"}'
+        values: '1x30'
+      - series: 'up{job="supabase-rest"}'
+        values: '1x30'
+      - series: 'up{job="supabase-supavisor"}'
+        values: '1x30'
+      - series: 'supabase_connections_client{job="supabase-postgres"}'
+        values: '10x30'
+      # Storage starts a new series when its container is recreated.
+      - series: 'http_request_duration_seconds_count{job="storage_api",instance="old"}'
+        values: '0+1x5'
+      - series: 'http_request_duration_seconds_count{job="storage_api",instance="new"}'
+        values: '_x9 0+1x21'
+    alert_rule_test:
+      - eval_time: 9m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: []
+      - eval_time: 20m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: []
+
+  - name: MetricsMissing fires when Storage stops pushing, and stays open until Storage pushes again
+    input_series:
+      - series: 'up{job="supabase-auth"}'
+        values: '1x60'
+      - series: 'up{job="supabase-envoy"}'
+        values: '1x60'
+      - series: 'up{job="supabase-imgproxy"}'
+        values: '1x60'
+      - series: 'up{job="supabase-postgres"}'
+        values: '1x60'
+      - series: 'up{job="supabase-realtime"}'
+        values: '1x60'
+      - series: 'up{job="supabase-rest"}'
+        values: '1x60'
+      - series: 'up{job="supabase-supavisor"}'
+        values: '1x60'
+      - series: 'supabase_connections_client{job="supabase-postgres"}'
+        values: '10x60'
+      # The last push before the outage is at 5m, and the next one is at 40m.
+      - series: 'http_request_duration_seconds_count{job="storage_api"}'
+        values: '0+1x5 _x34 0+1x20'
+    alert_rule_test:
+      # A query still finds a metric for five minutes after its last sample,
+      # and the alert then waits five minutes.
+      - eval_time: 13m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: []
+      - eval_time: 18m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: &storage
+          - exp_labels:
+              severity: warning
+              job: storage_api
+            exp_annotations:
+              summary: "No metrics from storage_api"
+              description: "Metrics from storage_api have been missing for five minutes. The service may be down, and alerts that read its metrics cannot fire."
+              runbook_url: "https://github.com/supabase-community/supabase-observability/blob/main/docs/alerts/README.md#metricsmissing"
+      # vmalert has saved the alert itself with job="storage_api" by now.
+      - eval_time: 30m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: *storage
+      - eval_time: 45m
+        groupname: stack
+        alertname: MetricsMissing
+        exp_alerts: []

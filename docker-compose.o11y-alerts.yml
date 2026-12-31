@@ -1,0 +1,68 @@
+name: supabase-observability-alerts
+
+services:
+
+  vmalert:
+    image: victoriametrics/vmalert:v1.159.0
+    container_name: supabase-observability-vmalert
+    restart: unless-stopped
+    command:
+      - "-rule=/etc/vmalert/rules/*.yaml"
+      # Loads an edited rule file within a minute, without a restart.
+      - "-configCheckInterval=1m"
+      - "-notifier.url=http://alertmanager:9093"
+      - "-external.url=http://127.0.0.1:8880"
+      # Reads the store's address from vmalert.env, below.
+      - "-envflag.enable"
+    env_file:
+      # The metrics store's address: config/metrics/backends/<BACKEND_METRICS>/vmalert.env
+      - ./config/metrics/backends/${BACKEND_METRICS:-victoriametrics}/vmalert.env
+    volumes:
+      - ./config/alerts/rules:/etc/vmalert/rules:ro
+    ports:
+      - "127.0.0.1:8880:8880"
+    networks:
+      - default
+      - supabase-observability
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: supabase-observability-alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yaml"
+      - "--storage.path=/alertmanager"
+      - "--web.external-url=http://127.0.0.1:9093"
+      # Turns off clustering, which only matters with several Alertmanagers.
+      - "--cluster.listen-address="
+    volumes:
+      # Where notifications go: config/alerts/receivers/<ALERTS_RECEIVER>.yaml.
+      # create_host_path stops Docker from creating a folder in place of a
+      # file that does not exist.
+      - type: bind
+        source: ./config/alerts/receivers/${ALERTS_RECEIVER:-none}.yaml
+        target: /etc/alertmanager/alertmanager.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      # Silences and the list of notifications already sent.
+      - alertmanager_data:/alertmanager
+    secrets:
+      - alerts_webhook_url
+    ports:
+      - "127.0.0.1:9093:9093"
+    networks:
+      - default
+
+networks:
+  supabase-observability:
+    external: true
+
+volumes:
+  alertmanager_data:
+
+# Compose passes ALERTS_WEBHOOK_URL to Alertmanager as a file, so the address
+# does not show up in `docker inspect`.
+secrets:
+  alerts_webhook_url:
+    environment: ALERTS_WEBHOOK_URL

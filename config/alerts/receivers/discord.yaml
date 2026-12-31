@@ -1,0 +1,22 @@
+# ALERTS_RECEIVER=discord: sends each alert to a Discord channel through the
+# channel webhook in ALERTS_WEBHOOK_URL.
+route:
+  receiver: discord
+  group_by: [alertname]
+  # Alertmanager sends the first alert of a group at once, because vmalert
+  # dates an alert back by at least 30 seconds, as long as group_wait. When
+  # two services stop together, the message about the second one follows after
+  # this interval. The default is five minutes.
+  group_interval: 1m
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /run/secrets/alerts_webhook_url
+        send_resolved: false
+        title: "{{ .CommonLabels.alertname }}"
+        message: |-
+          {{ range .Alerts }}**{{ .Annotations.summary }}**
+          {{ .Annotations.description }}
+          [What to check]({{ .Annotations.runbook_url }})
+          {{ end }}
