@@ -47,7 +47,7 @@ value step 2 adds.
 | 3 | this repo | [`make up-metrics`](#start) | Reads `METRICS_JWT_SECRET` from Supabase's `.env` (without changing it) and signs a token with it for `jwt`, sets up a `postgres_exporter` role in `supabase-db` and writes its connection string to `.metrics-secrets.env`, and starts the collector, `postgres-exporter`, and the metrics store |
 | 4 | `$SUPABASE_DIR` | [Append](#enable-metrics-on-supabases-side) `overrides/metrics.yml` and `overrides/metrics-envoy.yml` to `COMPOSE_FILE` in `.env` | Nothing yet. Supabase's containers only pick this up when they're recreated |
 | 5 | `$SUPABASE_DIR` | `sh run.sh recreate` | Supabase's containers come back with their metrics endpoints on, and Realtime and Supavisor with the new secret. Expect a short outage |
-| 6 | anywhere | [Confirm it works](#confirm-it-works) | 7 jobs at `up = 1`, and Storage series arriving |
+| 6 | anywhere | [Confirm it works](#confirm-it-works) | 8 jobs at `up = 1`, and Storage series arriving |
 
 ## Configure
 
@@ -218,11 +218,40 @@ running normally with the collector stopped, including across a Storage
 restart, so the overrides can stay registered whether or not this stack is
 up.
 
+## Edge Functions metrics
+
+The `supabase-edge-functions` job requires a self-hosted Supabase deployment
+whose Functions main worker serves `/_internal/metrics`. If the collector
+was already running when you updated this repo, recreate it to load the
+updated configuration.
+
+```bash
+docker compose -f docker-compose.o11y-metrics.yml up -d --force-recreate otel-collector
+```
+
+The collector already joins `supabase_default`, so it scrapes
+`http://functions:9000/_internal/metrics` directly over Docker. The job uses
+a 30-second interval and a five-second timeout.
+
+The query returns `1` when the scrape succeeds.
+
+```bash
+curl -fsSG http://localhost:8428/api/v1/query \
+  --data-urlencode 'query=up{job="supabase-edge-functions"}' \
+  | jq -r '.data.result[0].value[1]'
+```
+
+Query `edge_functions_in_flight_requests{service="supabase-edge-functions"}`
+to see outstanding requests at the runtime. The job also collects request
+and worker counters, active workers, and main and event worker heap gauges.
+Use gateway metrics for HTTP status and latency.
+
 ## Confirm it works
 
-Give it a minute. Scrapes run on Prometheus' default one-minute
-[`scrape_interval`](https://prometheus.io/docs/prometheus/latest/configuration/configuration/),
-which `config/metrics/otel-collector.yaml` doesn't override.
+Allow time for the first scrapes to reach VictoriaMetrics. Most jobs use
+Prometheus' one-minute
+[`scrape_interval`](https://prometheus.io/docs/prometheus/latest/configuration/configuration/).
+[Edge Functions](#edge-functions-metrics) scrapes every 30 seconds.
 
 ```bash
 curl -sG http://localhost:8428/api/v1/query \
@@ -230,11 +259,12 @@ curl -sG http://localhost:8428/api/v1/query \
   | jq -r '.data.result[] | "\(.metric.job)  \(.value[1])"' | sort
 ```
 
-These seven jobs, each at `1`:
+The eight default jobs should each report `1`.
 
 | `job` | Target |
 | --- | --- |
 | `supabase-auth` | `supabase-auth:9100` |
+| `supabase-edge-functions` | `functions:9000` |
 | `supabase-envoy` | `supabase-envoy:9901` |
 | `supabase-imgproxy` | `supabase-imgproxy:8081` |
 | `supabase-postgres` | `postgres-exporter:9187` |
@@ -280,6 +310,7 @@ otel-collector
 ├── supabase-supavisor   supabase-pooler:4000                  /metrics            Bearer jwt
 ├── supabase-realtime    realtime-dev.supabase-realtime:4000   /metrics            Bearer jwt
 ├── supabase-postgres    postgres-exporter:9187                /metrics
+├── supabase-edge-functions functions:9000                  /_internal/metrics
 │
 └── ◄── storage_api      pushed by supabase-storage to otel-collector:4317 (OTLP gRPC)
 ```
@@ -301,8 +332,8 @@ Env vars and command-line flags are only read when a container is created,
 which is why the overrides need `sh run.sh recreate` rather than a
 restart.
 
-Not scraped: Studio, postgres-meta, Edge Functions, and Kong. See
-[Known limitations](known-limitations.md#gaps-in-what-is-collected).
+Kong is opt-in. See [Known limitations](known-limitations.md#gaps-in-what-is-collected)
+for the services without scrape jobs.
 
 ## Troubleshooting: a metrics job shows 0 or is missing
 
@@ -326,6 +357,9 @@ up is 0, or a job is missing
 ├── postgres ──────────────────────────► .metrics-secrets.env missing or stale, or the
 │                                        postgres_exporter role is gone
 │                                        fix: make up-metrics
+│
+├── edge-functions ────────────────────► confirm the Functions main worker serves
+│                                        /_internal/metrics on the shared network
 │
 └── jobs absent, collector up ─────────► it refused data above its memory limit
                                          docker logs supabase-observability-otel-collector
