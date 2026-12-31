@@ -58,7 +58,7 @@
       "type": "timeseries",
       "id": 2,
       "title": "Total Requests",
-      "description": "Requests that reached PostgREST through the gateway. Requests the gateway rejected itself are not counted here. The chart shows the rate per second, and the legend shows the total for the selected time range.",
+      "description": "Requests for PostgREST that the gateway answered, including the 503 responses it returns when it cannot reach PostgREST. Requests the gateway rejected itself are not counted here. The chart shows the rate per second, and the legend shows the total for the selected time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -77,7 +77,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=\"rest\",envoy_response_code=\"\"}[$__rate_interval]))",
+          "expr": "sum(rate(envoy_cluster_upstream_rq_completed_total{envoy_cluster_name=\"rest\"}[$__rate_interval]))",
           "legendFormat": "Requests",
           "instant": false,
           "range": true
@@ -88,7 +88,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=\"rest\",envoy_response_code=\"\"}[$__range]))",
+          "expr": "sum(increase(envoy_cluster_upstream_rq_completed_total{envoy_cluster_name=\"rest\"}[$__range]))",
           "legendFormat": "Requests",
           "instant": true,
           "range": false
@@ -180,7 +180,7 @@
       "type": "timeseries",
       "id": 3,
       "title": "Response Errors",
-      "description": "Responses from PostgREST with a 4xx or 5xx status code. The chart shows the rate per second, and the legend shows the total for the selected time range.",
+      "description": "Responses with a 4xx or 5xx status code to requests for PostgREST, including the 503 responses the gateway returns when it cannot reach PostgREST. The chart shows the rate per second, and the legend shows the total for the selected time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
