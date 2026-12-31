@@ -1,7 +1,10 @@
 # Contributing
 
-Early-stage repo - the structure is still moving, so open an issue before
-starting anything sizeable. Small fixes are welcome without one.
+Thanks for your interest! This project is under active development, and most implementation work is currently done by the maintainers. Bug reports and feedback from real-world use are especially welcome.
+
+For new features or larger changes, please open an issue first. If an issue is assigned, someone is already working on it, and overlapping PRs may be closed.
+
+Small fixes are always welcome — no issue needed.
 
 ## Ground rules
 

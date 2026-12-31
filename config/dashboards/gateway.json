@@ -635,7 +635,7 @@
       "type": "timeseries",
       "id": 7,
       "title": "Total Requests by service",
-      "description": "Requests that reached each service through the gateway. Requests the gateway rejected itself are not counted here. The chart shows the rate per second, and the legend shows the total for the selected time range.",
+      "description": "Requests for each service that the gateway answered, including the 503 responses it returns when it cannot reach the service. Requests the gateway rejected itself are not counted here. The chart shows the rate per second, and the legend shows the total for the selected time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -691,7 +691,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"rest|auth|functions|storage|realtime\",envoy_response_code=\"\"}[$__rate_interval])) > 0",
+          "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_completed_total{envoy_cluster_name=~\"rest|auth|functions|storage|realtime\"}[$__rate_interval])) > 0",
           "legendFormat": "{{envoy_cluster_name}}",
           "instant": false,
           "range": true
@@ -702,7 +702,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (envoy_cluster_name) (increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~\"rest|auth|functions|storage|realtime\",envoy_response_code=\"\"}[$__range])) > 0",
+          "expr": "sum by (envoy_cluster_name) (increase(envoy_cluster_upstream_rq_completed_total{envoy_cluster_name=~\"rest|auth|functions|storage|realtime\"}[$__range])) > 0",
           "legendFormat": "{{envoy_cluster_name}}",
           "instant": true,
           "range": false
@@ -854,7 +854,7 @@
       "type": "timeseries",
       "id": 8,
       "title": "Response Errors by service",
-      "description": "Responses with a 4xx or 5xx status code from each service. The 401 and 403 responses the gateway returns itself are only in Response Errors above. The chart shows the rate per second, and the legend shows the total for the selected time range.",
+      "description": "Responses with a 4xx or 5xx status code to requests for each service, including the 503 responses the gateway returns when it cannot reach the service. The 401 and 403 responses the gateway returns itself are only in Response Errors above. The chart shows the rate per second, and the legend shows the total for the selected time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

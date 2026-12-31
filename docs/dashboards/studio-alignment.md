@@ -87,7 +87,9 @@ The data behind the table is different from Studio's.
   errors.
 - **API Gateway** uses the gateway's own totals. These include requests the
   gateway rejects itself, such as a request with a missing or wrong API key.
-  The other rows count only requests that reached that service.
+  The other rows count the requests that the gateway sends on to that
+  service, including the ones it answers with a 503 because it cannot reach
+  the service.
 - **Database** is not in the table. Studio builds its Database row from
   Postgres log events by severity, and this dashboard reads only metrics.
 - The table adds a 95th percentile latency column, which Studio's Overview
@@ -150,18 +152,19 @@ charts draw rates per second and show the totals in the legend.
 
 | Panel | Metric |
 |---|---|
-| Total Requests by service | `envoy_cluster_upstream_rq_total{envoy_response_code=""}` |
+| Total Requests by service | `envoy_cluster_upstream_rq_completed_total` |
 | Response Errors by service | `envoy_cluster_upstream_rq_xx_total` for status classes 4 and 5 |
 | Response Speed by service | `envoy_cluster_upstream_rq_time_sum` divided by `envoy_cluster_upstream_rq_time_count` |
 | Network Traffic by service | `envoy_cluster_upstream_cx_tx_bytes_total` and `envoy_cluster_upstream_cx_rx_bytes_total` |
 
-`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy
-also writes one series with that name for each response code, and the
-filter keeps only the series that counts every request, so each request is
-counted once. The `meta` and `studio` clusters are left out, because Studio
-does not list them as services. Requests to those two clusters, and the
-gateway's own 401 and 403 responses, are counted only in Total Requests and
-Response Errors in the first row.
+**Total Requests by service** reads
+`envoy_cluster_upstream_rq_completed_total`, which counts every request for
+a service that the gateway answered. When the gateway cannot reach a
+service, it answers with a 503, and `envoy_cluster_upstream_rq_total` does
+not count those requests. The `meta` and `studio` clusters are left out,
+because Studio does not list them as services. Requests to those two
+clusters, and the gateway's own 401 and 403 responses, are counted only in
+Total Requests and Response Errors in the first row.
 
 ## Auth dashboard
 
@@ -230,31 +233,47 @@ dashboard's **API Gateway Auth Errors** does not count them.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
-| Sign In Processing Time, Sign In Processing Time Percentiles | Not shown | From Auth v2.199.0 (self-hosted 0.8.6), `http_server_request_duration_seconds` labels every request `http_route="/*"`, so sign-ins cannot be told apart from other requests. |
-| Sign Up Processing Time, Sign Up Processing Time Percentiles | Not shown | Same reason as Sign In Processing Time. |
+| Sign In Processing Time, Sign In Processing Time Percentiles | Sign In Processing Time, as an average and the 50th, 95th and 99th percentiles | `http_server_request_duration_seconds{http_route="/token"}` for 2xx status codes |
+| Sign Up Processing Time, Sign Up Processing Time Percentiles | Sign Up Processing Time, as an average and the 50th, 95th and 99th percentiles | `http_server_request_duration_seconds{http_route="/signup"}` for 2xx status codes |
+
+- Studio shows the minimum and the maximum next to the average, and the
+  percentiles in a second chart. A histogram keeps no minimum or maximum, so
+  this dashboard shows the average and the percentiles in one chart.
+- The percentiles are estimated inside the histogram's buckets, which Auth
+  sets at 5, 10, 25, 50, 75, 100, 250 and 500 milliseconds and up.
+- **Sign In Processing Time** includes token refreshes. A refresh does not
+  check a password, so it is much faster than a sign-in, and the average is
+  lower than Studio's when clients refresh their sessions often.
+- The first requests after Auth starts, or after a route first returns a new
+  status code, do not appear in these charts until more requests follow,
+  because a rate needs two readings of the counter.
 
 ### Auth API Gateway
 
-The third row has Studio's four charts for the requests that reach Auth.
+The fourth row has Studio's four charts for the requests that the gateway sends
+on to Auth.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
-| Total Requests | Total Requests | `envoy_cluster_upstream_rq_total{envoy_cluster_name="auth",envoy_response_code=""}` |
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_completed_total{envoy_cluster_name="auth"}` |
 | Response Errors | Response Errors, split into 4xx and 5xx | `envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="auth"}` for status classes 4 and 5 |
 | Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `auth` |
 | Network Traffic | Network Traffic, as ingress and egress | `envoy_cluster_upstream_cx_tx_bytes_total` for ingress and `envoy_cluster_upstream_cx_rx_bytes_total` for egress, for `auth` |
 | Top routes under Total Requests, Response Errors and Response Speed | Not shown | Envoy's metrics have no request path. |
 | Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
 
-`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy also
-writes one series with that name for each response code, and the filter keeps
-only the series that counts every request, so each request is counted once.
+**Total Requests** reads `envoy_cluster_upstream_rq_completed_total`, which
+counts every request for Auth that the gateway answered. When the gateway
+cannot reach Auth, it answers with a 503, and `envoy_cluster_upstream_rq_total`
+does not count those requests.
 
 The numbers differ from Studio's in these ways.
 
-- **Total Requests** and **Response Errors** count the requests that reach
-  Auth. Studio counts every request to an `/auth` path in the gateway's
-  logs, which also includes the requests that the gateway rejects itself.
+- **Total Requests** and **Response Errors** count the requests that the
+  gateway sends on to Auth, including the ones it answers with a 503 because it
+  cannot reach Auth. Studio counts every request to an `/auth` path in the
+  gateway's logs, which also includes the requests that the gateway rejects
+  itself.
 - **Response Speed** shows the average that Studio shows, plus a 95th
   percentile. Requests the gateway rejects itself never reach Auth, so they
   have no response time to count.
@@ -297,26 +316,30 @@ Timeouts draws timeouts as a rate per second, on its right axis.
 
 ### Data API
 
-The first row has Studio's four charts for the requests that reach PostgREST.
+The first row has Studio's four charts for the requests that the gateway sends
+on to PostgREST.
 
 | Studio | This dashboard | Metric |
 |---|---|---|
-| Total Requests | Total Requests | `envoy_cluster_upstream_rq_total{envoy_cluster_name="rest",envoy_response_code=""}` |
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_completed_total{envoy_cluster_name="rest"}` |
 | Response Errors | Response Errors, split into 4xx and 5xx | `envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="rest"}` for status classes 4 and 5 |
 | Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `rest` |
 | Network Traffic | Network Traffic, as ingress and egress | `envoy_cluster_upstream_cx_tx_bytes_total` for ingress and `envoy_cluster_upstream_cx_rx_bytes_total` for egress, for `rest` |
 | Top routes under Total Requests, Response Errors and Response Speed | Not shown | Envoy's metrics have no request path. |
 | Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
 
-`envoy_cluster_upstream_rq_total` needs `envoy_response_code=""`. Envoy also
-writes one series with that name for each response code, and the filter keeps
-only the series that counts every request, so each request is counted once.
+**Total Requests** reads `envoy_cluster_upstream_rq_completed_total`, which
+counts every request for PostgREST that the gateway answered. When the gateway
+cannot reach PostgREST, it answers with a 503, and
+`envoy_cluster_upstream_rq_total` does not count those requests.
 
 The numbers differ from Studio's in these ways.
 
-- **Total Requests** and **Response Errors** count the requests that reach
-  PostgREST. Studio counts every request to a `/rest` path in the gateway's
-  logs, which also includes the requests that the gateway rejects itself.
+- **Total Requests** and **Response Errors** count the requests that the
+  gateway sends on to PostgREST, including the ones it answers with a 503
+  because it cannot reach PostgREST. Studio counts every request to a `/rest`
+  path in the gateway's logs, which also includes the requests that the gateway
+  rejects itself.
 - **Total Requests** and the other charts include GraphQL requests. The
   gateway sends `/graphql/v1` to PostgREST, so Envoy counts those requests in
   the `rest` cluster. Studio's Data API page counts requests to `/rest`
@@ -413,6 +436,190 @@ Supavisor serves the clients that connect to the ports Supabase's compose file
 publishes for it, `POSTGRES_PORT` for session mode and
 `POOLER_PROXY_PORT_TRANSACTION` for transaction mode, so the Supavisor charts
 show data only when your own clients connect through those ports.
+
+## Storage dashboard
+
+Grafana loads the dashboard from `config/dashboards/storage.json`. It follows
+the Storage page in Studio's Observability section and uses that page's chart
+names. Studio builds that page from the gateway's request logs. This dashboard
+reads the Envoy gateway's own metrics for the `storage` cluster, and Storage's
+own metrics, which Storage
+[pushes to the metrics stack](../metrics/README.md#what-gets-scraped), so it
+works with any Prometheus-compatible metrics backend.
+
+Every chart that counts requests or bytes draws each bar as a rate per second,
+and the legend shows the total for the selected time range. Studio's charts
+draw a count for each interval.
+
+### Storage
+
+The first row has Studio's three charts for the requests that the gateway sends
+on to Storage, and Response Errors, which Studio's Storage page does not show.
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_completed_total{envoy_cluster_name="storage"}` |
+| Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `storage` |
+| Network Traffic | Network Traffic, as ingress and egress | `envoy_cluster_upstream_cx_tx_bytes_total` for ingress and `envoy_cluster_upstream_cx_rx_bytes_total` for egress, for `storage` |
+| Request Caching | Not shown | Studio counts the requests that Supabase's CDN answers from its cache. A self-hosted stack has no CDN in front of Storage, so no request is answered from a cache, and Total Requests counts all of them. |
+| Top routes under Total Requests and Response Speed, and Top Cache Misses | Not shown | Envoy's metrics have no request path. |
+| Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
+
+**Response Errors** reads
+`envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="storage"}` for status
+classes 4 and 5, split into 4xx and 5xx.
+
+**Total Requests** reads `envoy_cluster_upstream_rq_completed_total`, which
+counts every request for Storage that the gateway answered. When the gateway
+cannot reach Storage, it answers with a 503, and
+`envoy_cluster_upstream_rq_total` does not count those requests.
+
+The gateway does not check API keys on `/storage/v1` paths and passes every
+request on to Storage, which checks the key itself, so the charts also count
+requests with a missing or wrong key.
+
+The numbers differ from Studio's in these ways.
+
+- **Response Speed** shows the average that Studio shows, plus a 95th
+  percentile. Envoy measures until Storage's response is complete, so an
+  upload or a download of a large file counts the whole transfer.
+- **Network Traffic** counts the bytes on the connection between the gateway
+  and Storage, headers included. Studio's chart shows ingress only, as the sum
+  of the `Content-Length` header of each request, so the numbers here are
+  larger. For egress, which is billed, Studio links to the organization's
+  Usage page. A self-hosted stack has no Usage page, so this panel shows
+  egress too, below the axis.
+
+Storage also counts request and response bytes itself, from the
+`Content-Length` header, in `http_request_size_bytes_total` and
+`http_response_size_bytes_total`. Storage creates a series in those counters
+for each combination of method, operation and status code the first time that
+combination happens, and the bytes in the first push of a new series are not
+counted. Envoy's counters exist from the moment Envoy starts, so **Network
+Traffic** reads those.
+
+### Storage server
+
+The second row has no counterpart on Studio's Storage page. It reads Storage's
+own metrics.
+
+| Panel | Metric |
+|---|---|
+| Response Time by Operation | `http_request_duration_seconds_sum` divided by `http_request_duration_seconds_count`, by `operation` |
+| Database Query Time | `database_query_performance_seconds_sum`, `database_query_performance_seconds_count` and `database_query_performance_seconds_bucket` |
+| Database Connections | `db_connections` and `db_connections_in_use` |
+
+- Storage pushes its metrics every 60 seconds with `job="storage_api"`. Names
+  such as `http_request_duration_seconds` are generic, so every query filters
+  on that job.
+- Storage leaves its health and metrics endpoints out of
+  `http_request_duration_seconds`.
+- **Response Time by Operation** measures the time inside Storage, so it shows
+  which operation is slow when **Response Speed** rises. An operation needs two
+  pushes before its line appears.
+
+## Realtime dashboard
+
+Grafana loads the dashboard from `config/dashboards/realtime.json`. It follows
+the Realtime page in Studio's Observability section and uses that page's chart
+names. Studio builds the first row from Realtime's metrics and the Realtime API
+Gateway row from the gateway's request logs. This dashboard reads Realtime's
+own metrics, which the metrics stack
+[scrapes from Realtime's metrics endpoint](../metrics/README.md#what-gets-scraped),
+and the Envoy gateway's metrics for the `realtime` cluster, so it works with any
+Prometheus-compatible metrics backend.
+
+Every chart that counts events, joins, requests, errors or bytes draws each bar
+as a rate per second, and the legend shows the total for the selected time
+range. Studio's charts draw a count for each interval.
+
+### Realtime
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Connected Clients | Connected Clients | `realtime_connections_global_connected` |
+| Broadcast Events | Broadcast Events | `realtime_channel_global_events_total` |
+| Presence Events | Presence Events | `realtime_channel_global_presence_events_total` |
+| Postgres Changes Events | Postgres Changes Events | `realtime_channel_global_db_events_total` |
+| Rate of Channel Joins | Rate of Channel Joins | `realtime_channel_global_joins_total` |
+| Message Payload Size | Message Payload Size, as a median and an average | `realtime_payload_size_bucket`, `realtime_payload_size_sum` and `realtime_payload_size_count` |
+| Broadcast From Database Replication Lag | Broadcast From Database Replication Lag, as a median and an average | `realtime_tenants_broadcast_from_database_latency_committed_at_bucket`, `_sum` and `_count` |
+| (Read) Private Channel Subscription RLS Execution Time | (Read) Private Channel Subscription RLS Execution Time, as a median and an average | `realtime_tenants_read_authorization_check_bucket`, `_sum` and `_count` |
+| (Write) Private Channel Subscription RLS Execution Time | (Write) Private Channel Subscription RLS Execution Time, as a median and an average | `realtime_tenants_write_authorization_check_bucket`, `_sum` and `_count` |
+
+Realtime keeps most of these counts twice: once for each tenant, in metrics
+with a `tenant` label, and once for the whole server, in metrics with `global`
+in their names. Realtime removes a tenant's metrics 10 to 40
+minutes after the tenant's last client disconnects, and a removed counter
+starts again from zero, so the charts read the whole-server metrics wherever
+Realtime has them. A self-hosted stack runs one tenant, so both give the same
+numbers.
+
+- **Broadcast Events** counts each message a client sends and each copy
+  Realtime delivers to a subscriber, which is the count Realtime checks against
+  its limit on events per second. **Presence Events** and **Postgres Changes
+  Events** count the same way for their own limits.
+- **Message Payload Size** shows the median that Studio shows, plus an
+  average. Realtime sorts sizes into buckets, the smallest of which holds every
+  size up to 250 bytes, so the median is estimated within a bucket. The average
+  comes from the exact sum of the sizes, so it is exact.
+- **Broadcast From Database Replication Lag** and the two **RLS Execution
+  Time** charts read the tenant metrics, because Realtime has no whole-server
+  metric for them. After Realtime removes the tenant's metrics, each chart
+  needs two readings before it shows values again. Like **Message Payload
+  Size**, each chart shows the median that Studio shows, plus an average.
+
+### Realtime API Gateway
+
+The second row has Studio's three charts for the requests that the gateway
+sends on to Realtime.
+Studio's Realtime page leaves out Network Traffic, so this row does too.
+
+| Studio | This dashboard | Metric |
+|---|---|---|
+| Total Requests | Total Requests | `envoy_cluster_upstream_rq_completed_total{envoy_cluster_name="realtime"}` |
+| Response Errors | Response Errors, split into 4xx and 5xx | `envoy_cluster_upstream_rq_xx_total{envoy_cluster_name="realtime"}` for status classes 4 and 5 |
+| Response Speed | Response Speed, as an average and a 95th percentile | `envoy_cluster_upstream_rq_time_sum`, `envoy_cluster_upstream_rq_time_count` and `envoy_cluster_upstream_rq_time_bucket` for `realtime` |
+| Top routes under Total Requests, Response Errors and Response Speed | Not shown | Envoy's metrics have no request path. |
+| Add filter | Not shown | Studio filters with fields from its request logs, and Envoy's metrics have no request path or other log fields. |
+
+**Total Requests** reads `envoy_cluster_upstream_rq_completed_total`, which
+counts every request for Realtime that the gateway answered. When the gateway
+cannot reach Realtime, it answers with a 503, and
+`envoy_cluster_upstream_rq_total` does not count those requests.
+
+The numbers differ from Studio's in these ways.
+
+- **Total Requests** and **Response Errors** count the requests that the
+  gateway sends on to Realtime, including the ones it answers with a 503
+  because it cannot reach Realtime. Studio counts every request to a
+  `/realtime` path in the gateway's logs, which also includes the requests that
+  the gateway rejects itself, such as a request with a missing or wrong API key
+  or a request to Realtime's tenant API, which the gateway blocks.
+- **Total Requests** counts each WebSocket connection once, when the client
+  opens it.
+- **Response Speed** shows the average that Studio shows, plus a 95th
+  percentile. Envoy records no response time for WebSocket connections, so the
+  chart covers only Realtime's HTTP API requests, such as broadcasts sent over
+  REST.
+
+### Realtime server
+
+The last row has no counterpart on Studio's Realtime page. It reads Realtime's
+own metrics.
+
+| Panel | Metric |
+|---|---|
+| Channel Join Errors | `realtime_channel_global_error_total`, by `code` |
+| WebSocket Traffic | `realtime_channel_global_input_bytes_total` for ingress and `realtime_channel_global_output_bytes_total` for egress |
+
+- **Channel Join Errors** shows the error codes that Realtime returns when a
+  client cannot join a channel. Supabase's
+  [Realtime error codes](https://supabase.com/docs/guides/realtime/error_codes)
+  page explains each code. Realtime logs an expired or invalid token as a
+  warning, not an error, so those joins are not counted.
+- **WebSocket Traffic** counts the bytes on the WebSocket connections between
+  the clients and Realtime, including the WebSocket framing.
 
 ## Known limitations
 

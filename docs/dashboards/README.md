@@ -62,7 +62,8 @@ matches Studio and where it differs.
 |---|---|
 | Usage | How many sign-in attempts, sign-ups and password reset requests does Auth receive? Sign In Attempts, Sign Ups and Password Reset Requests, counted from Auth's own metrics. |
 | Monitoring | Which errors does Auth return? Errors by status code at the gateway, and errors by Auth endpoint. |
-| Auth API Gateway | How many requests reach Auth, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Auth. |
+| Performance | How long do sign-ins and sign-ups take? The average and percentiles of the time Auth takes to answer them. |
+| Auth API Gateway | How many requests does the gateway send on to Auth, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Auth. |
 | Auth server | Can Auth send emails, and how long do its calls to Postgres take? Email attempts and failures, email rate limit hits and the time Auth's database calls take. Studio's Auth page has no charts for these. |
 
 ## Open the Data API dashboard
@@ -76,7 +77,7 @@ matches Studio and where it differs.
 
 | Row | What it answers |
 |---|---|
-| Data API | How many requests reach PostgREST, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for PostgREST. |
+| Data API | How many requests does the gateway send on to PostgREST, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for PostgREST. |
 | PostgREST | Is PostgREST running out of database connections, or failing to read the schema? Pool connections, requests waiting for a connection and timeouts, schema cache loads and the JWT cache hit ratio. Studio's Data API page has no charts for these. |
 
 ## Open the Database dashboard
@@ -93,6 +94,35 @@ matches Studio and where it differs.
 | Database | Who holds the database connections, how many clients connect through Supavisor, and how much space does Postgres use? Database Connections, Shared Pooler (Supavisor) client connections, Disk Usage and Database Size. |
 | Postgres | How busy is the `postgres` database? Transactions, rows, the cache hit ratio, temporary files, deadlocks and locks. Studio's Database page has no charts for these. |
 | Supavisor | Why do clients fail to connect through Supavisor, and how long do their queries take? Client connection errors by error code and query duration. Studio's Database page has no charts for these. |
+
+## Open the Storage dashboard
+
+Open <http://127.0.0.1:3000/d/supabase-storage>. It is in the same
+**Supabase** folder.
+
+The dashboard follows the Storage page in Supabase Studio.
+[studio-alignment.md](studio-alignment.md#storage-dashboard) lists where it
+matches Studio and where it differs.
+
+| Row | What it answers |
+|---|---|
+| Storage | How many requests does the gateway send on to Storage, how many fail, how fast does it answer, and how much data goes through? Total Requests, Response Errors, Response Speed and Network Traffic for Storage. |
+| Storage server | Which Storage operation is slow, how long do Storage's database queries take, and how many database connections does Storage hold? Response time by operation, database query time and database connections. Studio's Storage page has no charts for these. |
+
+## Open the Realtime dashboard
+
+Open <http://127.0.0.1:3000/d/supabase-realtime>. It is in the same
+**Supabase** folder.
+
+The dashboard follows the Realtime page in Supabase Studio.
+[studio-alignment.md](studio-alignment.md#realtime-dashboard) lists where it
+matches Studio and where it differs.
+
+| Row | What it answers |
+|---|---|
+| Realtime | How many clients are connected, how many messages go through Realtime, how large are they, and how long do database broadcasts and private channel checks take? Connected Clients, Broadcast Events, Presence Events, Postgres Changes Events, Rate of Channel Joins, Message Payload Size, Broadcast From Database Replication Lag and the read and write RLS execution times, from Realtime's own metrics. |
+| Realtime API Gateway | How many requests does the gateway send on to Realtime, how many fail, and how fast does Realtime's HTTP API answer? Total Requests, Response Errors and Response Speed for Realtime. |
+| Realtime server | Why do channel joins fail, and how much data goes over the WebSocket connections? Channel join errors by error code and WebSocket traffic. Studio's Realtime page has no charts for these. |
 
 ## When a panel turns red
 
